@@ -3,7 +3,7 @@
 [![GitHub Release](https://img.shields.io/github/release/jarcovlieger/brink-hrv-modbus.svg?style=for-the-badge&color=blue)](https://github.com/jarcovlieger/brink-hrv-modbus/releases) 
 
 # Brink HRV Modbus Integration
-Home Assistant integration to connect your Brink HRV (Heat Recovery Ventilation) to Home Assistant via Modbus TCP.
+Home Assistant integration to connect your Brink HRV (Heat Recovery Ventilation) to Home Assistant via Modbus TCP or Modbus RTU (serial).
 
 <img width="1232" height="1870" alt="Brink_HRA_Entities" src="https://github.com/user-attachments/assets/a7581b0e-e18c-4be7-b3d0-43c064742095" />
 
@@ -37,7 +37,9 @@ To install the Brink HRV Modbus Integration, follow these steps:
 1. Navigate to <b>Settings -> Devices & Services</b>
 2. Click on <b>+ Add Integration</b>
 3. Search for <b>"Brink HRV Modbus"</b>
-4. Add in the <b>IP</b> of your modbus gateway and <b>port</b>
+4. Choose how your HRV is connected:
+   - <b>Modbus TCP</b>: enter the <b>IP</b> of your modbus gateway and its <b>port</b>
+   - <b>Modbus RTU (serial port)</b>: for an RS485 adapter plugged directly into the Home Assistant machine (for example a USB-RS485 dongle). Enter the <b>serial port</b> (e.g. <code>/dev/ttyUSB0</code> or a stable <code>/dev/serial/by-id/...</code> path) and the serial settings configured on your HRV (baud rate, data bits, parity, stop bits). The defaults are 19200 baud, 8 data bits, even parity, 1 stop bit.
 
 ## Removal
 1. Navigate to <b>Settings -> Devices & Services</b>

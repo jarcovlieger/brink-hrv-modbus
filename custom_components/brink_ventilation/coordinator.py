@@ -3,6 +3,19 @@ import logging
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from datetime import timedelta
+from .const import (
+    CONF_BAUDRATE,
+    CONF_BYTESIZE,
+    CONF_CONNECTION_TYPE,
+    CONF_HOST,
+    CONF_PARITY,
+    CONF_PORT,
+    CONF_SERIAL_PORT,
+    CONF_STOPBITS,
+    CONNECTION_SERIAL,
+    CONNECTION_TCP,
+    DEVICE_ID,
+)
 from .lib.brink import Brink
 
 _LOGGER = logging.getLogger(__name__)
@@ -56,11 +69,29 @@ class BrinkHrvModbusCoordinator(DataUpdateCoordinator):
         self.bypass_boost = 0  # 6104: 0=off, 1=on
 
     @classmethod
-    async def initialize(cls, hass, host, port):
+    async def initialize(cls, hass, data):
+        """Connect to the HRV as described by the config entry data."""
         self = cls(hass)
-        self._brink = await Brink.initialize(host, port, 20)
+        # Entries created before RTU support have no connection type and are TCP.
+        if data.get(CONF_CONNECTION_TYPE, CONNECTION_TCP) == CONNECTION_SERIAL:
+            self._brink = await Brink.initialize_serial(
+                data[CONF_SERIAL_PORT],
+                data[CONF_BAUDRATE],
+                data[CONF_BYTESIZE],
+                data[CONF_PARITY],
+                data[CONF_STOPBITS],
+                DEVICE_ID,
+            )
+        else:
+            self._brink = await Brink.initialize(
+                data[CONF_HOST], data[CONF_PORT], DEVICE_ID
+            )
         return self
-    
+
+    def close(self) -> None:
+        """Close the Modbus connection, releasing the serial port or TCP socket."""
+        self._brink.close()
+
     async def _async_update_data(self):
         try:
             self.supply_fan_status = await self._brink.get_supply_fan_status()

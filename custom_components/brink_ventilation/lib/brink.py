@@ -1,8 +1,8 @@
-from pymodbus.client import AsyncModbusTcpClient
+from pymodbus.client import AsyncModbusSerialClient, AsyncModbusTcpClient
 from pymodbus.exceptions import ConnectionException
 
 class Brink():
-    _client: AsyncModbusTcpClient = None
+    _client: AsyncModbusTcpClient | AsyncModbusSerialClient = None
     _device_id = 20
 
     def __init__(self, device_id = 20):
@@ -10,11 +10,26 @@ class Brink():
 
     @classmethod
     async def initialize(cls, host, port, device_id):
-        """Async factory method to return an initialized instance."""
+        """Async factory method to return an initialized instance over Modbus TCP."""
         self = cls(device_id)
         self._client = AsyncModbusTcpClient(host, port=port)
         if not await self._client.connect():
             raise ConnectionException(f"Could not connect to {host}:{port}")
+        return self
+
+    @classmethod
+    async def initialize_serial(cls, port, baudrate, bytesize, parity, stopbits, device_id):
+        """Async factory method to return an initialized instance over Modbus RTU (serial)."""
+        self = cls(device_id)
+        self._client = AsyncModbusSerialClient(
+            port,
+            baudrate=baudrate,
+            bytesize=bytesize,
+            parity=parity,
+            stopbits=stopbits,
+        )
+        if not await self._client.connect():
+            raise ConnectionException(f"Could not open serial port {port}")
         return self
 
     def close(self) -> None:

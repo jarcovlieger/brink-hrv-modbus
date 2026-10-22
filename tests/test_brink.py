@@ -1,8 +1,9 @@
 """Unit tests for the Brink Modbus client wrapper."""
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pymodbus.exceptions import ConnectionException
 
 from custom_components.brink_ventilation.lib.brink import Brink
 
@@ -156,3 +157,27 @@ async def test_bypass_temperature_setter_writes_scaled_value(method_name, addres
     client.write_register.assert_awaited_once_with(
         address=address, value=225, device_id=DEVICE_ID
     )
+
+
+async def test_initialize_serial_opens_rtu_client_with_serial_settings():
+    with patch(
+        "custom_components.brink_ventilation.lib.brink.AsyncModbusSerialClient"
+    ) as client_cls:
+        client_cls.return_value.connect = AsyncMock(return_value=True)
+
+        brink = await Brink.initialize_serial("/dev/ttyUSB0", 19200, 8, "E", 1, DEVICE_ID)
+
+    client_cls.assert_called_once_with(
+        "/dev/ttyUSB0", baudrate=19200, bytesize=8, parity="E", stopbits=1
+    )
+    assert brink._client is client_cls.return_value
+
+
+async def test_initialize_serial_raises_when_port_cannot_be_opened():
+    with patch(
+        "custom_components.brink_ventilation.lib.brink.AsyncModbusSerialClient"
+    ) as client_cls:
+        client_cls.return_value.connect = AsyncMock(return_value=False)
+
+        with pytest.raises(ConnectionException):
+            await Brink.initialize_serial("/dev/ttyUSB0", 19200, 8, "E", 1, DEVICE_ID)
