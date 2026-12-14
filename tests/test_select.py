@@ -27,8 +27,7 @@ async def test_bypass_mode_select_reports_current_option(hass):
     brink.get_bypass_mode = AsyncMock(return_value=2)
 
     with patch(
-        "custom_components.brink_ventilation.coordinator.Brink.initialize",
-        new=AsyncMock(return_value=brink),
+        "custom_components.brink_ventilation.Brink", return_value=brink
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -46,8 +45,7 @@ async def test_bypass_mode_select_writes_chosen_option(hass):
     brink = _mock_brink()
 
     with patch(
-        "custom_components.brink_ventilation.coordinator.Brink.initialize",
-        new=AsyncMock(return_value=brink),
+        "custom_components.brink_ventilation.Brink", return_value=brink
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()

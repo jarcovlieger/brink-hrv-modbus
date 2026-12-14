@@ -1,16 +1,21 @@
 """Config flow for the Brink HRV Modbus integration."""
 
-import glob
+import logging
 
 import voluptuous as vol
+from homeassistant.components.modbus import async_get_temporary_unit
+from homeassistant.components.usb import async_scan_serial_ports
 from homeassistant.config_entries import ConfigFlow
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    SerialPortSelector,
 )
-from pymodbus.exceptions import ConnectionException
-from serial.tools.list_ports import comports
+from modbus_connection import ModbusError
+
+from . import create_modbus_params
 from .const import (
     BAUDRATES,
     BYTESIZES,
@@ -29,7 +34,6 @@ from .const import (
     DEFAULT_NAME,
     DEFAULT_PARITY,
     DEFAULT_PORT,
-    DEFAULT_SERIAL_PORT,
     DEFAULT_STOPBITS,
     DEVICE_ID,
     DOMAIN,
@@ -38,22 +42,9 @@ from .const import (
 )
 from .lib.brink import Brink
 
+_LOGGER = logging.getLogger(__name__)
 
 PARITY_LABELS = {"N": "None", "E": "Even", "O": "Odd"}
-
-# Globs matched in addition to pyserial's own sysfs-based comports() scan, which
-# finds nothing in many Docker setups where /dev/ttyUSB0 is passed through but
-# /sys/class/tty/.../device is not.
-SERIAL_DEVICE_GLOBS = ("/dev/ttyUSB*", "/dev/ttyACM*", "/dev/serial/by-id/*")
-
-
-def _list_serial_ports() -> list[dict[str, str]]:
-    """Known serial ports, merging pyserial's scan with a plain /dev glob."""
-    ports = {port.device: str(port) for port in comports()}
-    for pattern in SERIAL_DEVICE_GLOBS:
-        for device in glob.glob(pattern):
-            ports.setdefault(device, device)
-    return [{"value": device, "label": label} for device, label in ports.items()]
 
 
 def _select(options: list, labels: dict[str, str] | None = None) -> SelectSelector:
@@ -85,21 +76,10 @@ class BrinkHraModbusConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input:
             self._async_abort_entries_match({CONF_HOST: user_input[CONF_HOST]})
 
-            brink = None
-            try:
-                brink = await Brink.initialize(
-                    user_input[CONF_HOST], user_input[CONF_PORT], DEVICE_ID
-                )
-            except ConnectionException:
-                errors["base"] = "cannot_connect"
-            else:
-                return self.async_create_entry(
-                    title=DEFAULT_NAME,
-                    data={CONF_CONNECTION_TYPE: CONNECTION_TCP, **user_input},
-                )
-            finally:
-                if brink is not None:
-                    brink.close()
+            data = {CONF_CONNECTION_TYPE: CONNECTION_TCP, **user_input}
+            if await self._async_can_connect(data):
+                return self.async_create_entry(title=DEFAULT_NAME, data=data)
+            errors["base"] = "cannot_connect"
 
         schema = vol.Schema({
             vol.Required(CONF_HOST): str,
@@ -130,38 +110,22 @@ class BrinkHraModbusConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_STOPBITS: int(user_input[CONF_STOPBITS]),
             }
 
-            brink = None
-            try:
-                brink = await Brink.initialize_serial(
-                    data[CONF_SERIAL_PORT],
-                    data[CONF_BAUDRATE],
-                    data[CONF_BYTESIZE],
-                    data[CONF_PARITY],
-                    data[CONF_STOPBITS],
-                    DEVICE_ID,
-                )
-            except ConnectionException:
-                errors["base"] = "cannot_connect"
-            else:
+            if await self._async_can_connect(data):
                 return self.async_create_entry(title=DEFAULT_NAME, data=data)
-            finally:
-                if brink is not None:
-                    brink.close()
+            errors["base"] = "cannot_connect"
 
-        port_options = await self.hass.async_add_executor_job(_list_serial_ports)
+        if user_input:
+            default_port = user_input[CONF_SERIAL_PORT]
+        else:
+            default_port = await self._async_first_free_serial_port()
+        serial_port = (
+            vol.Required(CONF_SERIAL_PORT, default=default_port)
+            if default_port
+            else vol.Required(CONF_SERIAL_PORT)
+        )
 
         schema = vol.Schema({
-            vol.Required(
-                CONF_SERIAL_PORT,
-                default=(user_input or {}).get(CONF_SERIAL_PORT, DEFAULT_SERIAL_PORT),
-            ): SelectSelector(
-                SelectSelectorConfig(
-                    options=port_options,
-                    mode=SelectSelectorMode.DROPDOWN,
-                    custom_value=True,
-                    sort=True,
-                )
-            ),
+            serial_port: SerialPortSelector(),
             vol.Required(CONF_BAUDRATE, default=str(DEFAULT_BAUDRATE)): _select(BAUDRATES),
             vol.Required(CONF_BYTESIZE, default=str(DEFAULT_BYTESIZE)): _select(BYTESIZES),
             vol.Required(CONF_PARITY, default=DEFAULT_PARITY): _select(PARITIES, PARITY_LABELS),
@@ -173,3 +137,25 @@ class BrinkHraModbusConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=schema,
             errors=errors,
         )
+
+    async def _async_can_connect(self, data: dict) -> bool:
+        """Return whether the HRV answers on the connection the data describes."""
+        try:
+            async with async_get_temporary_unit(
+                self.hass, create_modbus_params(data), DEVICE_ID
+            ) as unit:
+                await Brink(unit).get_supply_fan_status()
+        except (HomeAssistantError, ModbusError):
+            _LOGGER.debug("Cannot connect to the Brink HRV", exc_info=True)
+            return False
+        return True
+
+    async def _async_first_free_serial_port(self) -> str | None:
+        """Return the first detected serial port no Brink entry uses yet."""
+        configured = {
+            entry.data.get(CONF_SERIAL_PORT) for entry in self._async_current_entries()
+        }
+        for port in await async_scan_serial_ports(self.hass):
+            if port.device not in configured:
+                return port.device
+        return None

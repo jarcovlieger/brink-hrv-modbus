@@ -1,36 +1,28 @@
 import logging
-
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-
 from datetime import timedelta
-from .const import (
-    CONF_BAUDRATE,
-    CONF_BYTESIZE,
-    CONF_CONNECTION_TYPE,
-    CONF_HOST,
-    CONF_PARITY,
-    CONF_PORT,
-    CONF_SERIAL_PORT,
-    CONF_STOPBITS,
-    CONNECTION_SERIAL,
-    CONNECTION_TCP,
-    DEVICE_ID,
-)
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from modbus_connection import ModbusError
+
 from .lib.brink import Brink
 
 _LOGGER = logging.getLogger(__name__)
 
 class BrinkHrvModbusCoordinator(DataUpdateCoordinator):
-    _brink: Brink
-
-    def __init__(self, hass):
+    def __init__(
+        self, hass: HomeAssistant, config_entry: ConfigEntry | None, brink: Brink
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=config_entry,
             name="Brink HRV Modbus Coordinator",
             update_interval=timedelta(seconds=5),
         )
-       
+        self._brink = brink
+
         self.supply_temperature = None
         self.exhaust_temperature = None
         self.fan_state = 0
@@ -67,30 +59,6 @@ class BrinkHrvModbusCoordinator(DataUpdateCoordinator):
         self.bypass_temperature_from_outside = 0.0  # 6102: degrees Celsius
         self.bypass_temperature_hysteresis = 0.0  # 6103: degrees Celsius
         self.bypass_boost = 0  # 6104: 0=off, 1=on
-
-    @classmethod
-    async def initialize(cls, hass, data):
-        """Connect to the HRV as described by the config entry data."""
-        self = cls(hass)
-        # Entries created before RTU support have no connection type and are TCP.
-        if data.get(CONF_CONNECTION_TYPE, CONNECTION_TCP) == CONNECTION_SERIAL:
-            self._brink = await Brink.initialize_serial(
-                data[CONF_SERIAL_PORT],
-                data[CONF_BAUDRATE],
-                data[CONF_BYTESIZE],
-                data[CONF_PARITY],
-                data[CONF_STOPBITS],
-                DEVICE_ID,
-            )
-        else:
-            self._brink = await Brink.initialize(
-                data[CONF_HOST], data[CONF_PORT], DEVICE_ID
-            )
-        return self
-
-    def close(self) -> None:
-        """Close the Modbus connection, releasing the serial port or TCP socket."""
-        self._brink.close()
 
     async def _async_update_data(self):
         try:
@@ -133,7 +101,7 @@ class BrinkHrvModbusCoordinator(DataUpdateCoordinator):
             self.bypass_temperature_from_outside = await self._brink.get_bypass_temperature_from_outside()
             self.bypass_temperature_hysteresis = await self._brink.get_bypass_temperature_hysteresis()
             self.bypass_boost = await self._brink.get_bypass_boost()
-        except Exception as e:
+        except ModbusError as e:
             raise UpdateFailed(f"Modbus read failed: {e}") from e
 
     async def set_switch_position(self, position: int):

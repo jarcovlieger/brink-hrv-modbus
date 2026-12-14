@@ -16,13 +16,12 @@ def _mock_brink() -> MagicMock:
 
 
 async def test_update_data_populates_flow_attributes(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass)
-    brink = _mock_brink()
+    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
+    brink = coordinator._brink
     brink.get_supply_fan_flow_setpoint = AsyncMock(return_value=100)
     brink.get_supply_fan_flow = AsyncMock(return_value=95)
     brink.get_exhaust_fan_flow_setpoint = AsyncMock(return_value=90)
     brink.get_exhaust_fan_flow = AsyncMock(return_value=85)
-    coordinator._brink = brink
 
     await coordinator._async_update_data()
 
@@ -33,15 +32,14 @@ async def test_update_data_populates_flow_attributes(hass):
 
 
 async def test_update_data_populates_active_function(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass)
-    brink = _mock_brink()
+    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
+    brink = coordinator._brink
     brink.get_active_function = AsyncMock(return_value=8)
     brink.get_bypass_mode = AsyncMock(return_value=2)
     brink.get_bypass_temperature_from_dwelling = AsyncMock(return_value=22.0)
     brink.get_bypass_temperature_from_outside = AsyncMock(return_value=10.0)
     brink.get_bypass_temperature_hysteresis = AsyncMock(return_value=2.0)
     brink.get_bypass_boost = AsyncMock(return_value=1)
-    coordinator._brink = brink
 
     await coordinator._async_update_data()
 
@@ -54,9 +52,8 @@ async def test_update_data_populates_active_function(hass):
 
 
 async def test_set_bypass_mode_writes_through_and_updates_state(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass)
-    brink = _mock_brink()
-    coordinator._brink = brink
+    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
+    brink = coordinator._brink
 
     await coordinator.set_bypass_mode(1)
 
@@ -65,10 +62,9 @@ async def test_set_bypass_mode_writes_through_and_updates_state(hass):
 
 
 async def test_set_bypass_temperature_from_dwelling_writes_through_and_refreshes(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass)
-    brink = _mock_brink()
+    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
+    brink = coordinator._brink
     brink.get_bypass_temperature_from_dwelling = AsyncMock(return_value=23.5)
-    coordinator._brink = brink
 
     await coordinator.set_bypass_temperature_from_dwelling(23.5)
     await coordinator.async_shutdown()  # cancel the debouncer's pending cooldown timer
@@ -78,10 +74,9 @@ async def test_set_bypass_temperature_from_dwelling_writes_through_and_refreshes
 
 
 async def test_set_bypass_temperature_from_outside_writes_through_and_refreshes(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass)
-    brink = _mock_brink()
+    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
+    brink = coordinator._brink
     brink.get_bypass_temperature_from_outside = AsyncMock(return_value=9.5)
-    coordinator._brink = brink
 
     await coordinator.set_bypass_temperature_from_outside(9.5)
     await coordinator.async_shutdown()  # cancel the debouncer's pending cooldown timer
@@ -91,10 +86,9 @@ async def test_set_bypass_temperature_from_outside_writes_through_and_refreshes(
 
 
 async def test_set_bypass_temperature_hysteresis_writes_through_and_refreshes(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass)
-    brink = _mock_brink()
+    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
+    brink = coordinator._brink
     brink.get_bypass_temperature_hysteresis = AsyncMock(return_value=1.5)
-    coordinator._brink = brink
 
     await coordinator.set_bypass_temperature_hysteresis(1.5)
     await coordinator.async_shutdown()  # cancel the debouncer's pending cooldown timer
@@ -104,9 +98,8 @@ async def test_set_bypass_temperature_hysteresis_writes_through_and_refreshes(ha
 
 
 async def test_set_bypass_boost_writes_through_and_updates_state(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass)
-    brink = _mock_brink()
-    coordinator._brink = brink
+    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
+    brink = coordinator._brink
 
     await coordinator.set_bypass_boost(1)
 

@@ -27,8 +27,7 @@ async def test_bypass_boost_switch_reports_on_state(hass):
     brink.get_bypass_boost = AsyncMock(return_value=1)
 
     with patch(
-        "custom_components.brink_ventilation.coordinator.Brink.initialize",
-        new=AsyncMock(return_value=brink),
+        "custom_components.brink_ventilation.Brink", return_value=brink
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -45,8 +44,7 @@ async def test_bypass_boost_switch_turn_on_writes_register(hass):
     brink = _mock_brink()
 
     with patch(
-        "custom_components.brink_ventilation.coordinator.Brink.initialize",
-        new=AsyncMock(return_value=brink),
+        "custom_components.brink_ventilation.Brink", return_value=brink
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -68,8 +66,7 @@ async def test_bypass_boost_switch_turn_off_writes_register(hass):
     brink = _mock_brink()
 
     with patch(
-        "custom_components.brink_ventilation.coordinator.Brink.initialize",
-        new=AsyncMock(return_value=brink),
+        "custom_components.brink_ventilation.Brink", return_value=brink
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()

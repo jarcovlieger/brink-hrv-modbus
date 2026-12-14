@@ -1,6 +1,9 @@
 -r requirements_lint.txt
+aiousbwatcher==1.1.2
 colorlog==6.10.1
-homeassistant==2026.6.4
-pymodbus==3.11.2
-pyserial>=3.5
-pytest-homeassistant-custom-component==0.13.340
+homeassistant==2026.10.4
+# Requirements of the modbus integration in homeassistant==2026.10.4
+modbus-connection[tmodbus]==4.12.4
+pymodbus==3.13.1
+pytest-homeassistant-custom-component==0.13.375
+tmodbus==0.6.2
