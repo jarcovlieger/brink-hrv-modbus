@@ -5,8 +5,8 @@
         "title": "Connection type",
         "description": "How is your Brink HRV connected to Home Assistant?",
         "menu_options": {
-          "tcp": "Modbus TCP (RS485 gateway on the network)",
-          "serial": "Modbus RTU (serial port)"
+          "tcp": "Modbus TCP",
+          "serial": "Serial port (Modbus RTU)"
         }
       },
       "tcp": {
@@ -14,6 +14,10 @@
         "data": {
           "host": "[%key:common::config_flow::data::host%]",
           "port": "[%key:common::config_flow::data::port%]"
+        },
+        "data_description": {
+          "host": "The hostname or IP address of the Modbus TCP gateway connected to the HRV.",
+          "port": "The Modbus TCP port to connect to."
         }
       },
       "serial": {
@@ -27,7 +31,8 @@
           "stopbits": "Stop bits"
         },
         "data_description": {
-          "serial_port": "Path of the RS485 adapter, for example /dev/ttyUSB0 or /dev/serial/by-id/..."
+          "serial_port": "Select a local serial port or a port shared over the network by a serial proxy.",
+          "baudrate": "Match the baud rate configured on the HRV."
         }
       }
     },
@@ -36,6 +41,11 @@
     },
     "error": {
       "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]"
+    }
+  },
+  "exceptions": {
+    "write_failed": {
+      "message": "Failed to write to the Brink HRV: {error}"
     }
   }
 }

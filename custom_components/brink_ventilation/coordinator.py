@@ -1,11 +1,14 @@
 import logging
+from collections.abc import Awaitable
 from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from modbus_connection import ModbusError
 
+from .const import DOMAIN
 from .lib.brink import Brink
 
 _LOGGER = logging.getLogger(__name__)
@@ -104,97 +107,84 @@ class BrinkHrvModbusCoordinator(DataUpdateCoordinator):
         except ModbusError as e:
             raise UpdateFailed(f"Modbus read failed: {e}") from e
 
-    async def set_switch_position(self, position: int):
+    async def _async_write(self, write: Awaitable[None]) -> None:
+        """Await a register write, raising a HomeAssistantError when it fails.
+
+        Entity actions call the setters below, so a failed write surfaces in the
+        UI instead of being logged and ignored.
+        """
         try:
-            if self.modbus_contol_mode != 1:
-                await self._brink.set_modbus_control_switch_mode(1)  # set to switch mode
+            await write
+        except ModbusError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="write_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
 
-            await self._brink.set_switch_position(position)
+    async def set_switch_position(self, position: int):
+        if self.modbus_contol_mode != 1:
+            # set to switch mode
+            await self._async_write(self._brink.set_modbus_control_switch_mode(1))
 
-            if position > 0:
-                self.last_fan_position = position
-        except Exception as e:
-            _LOGGER.error("Set fan flow rate failed: %s", e)
+        await self._async_write(self._brink.set_switch_position(position))
+
+        if position > 0:
+            self.last_fan_position = position
 
     async def set_standby_mode(self, value: int) -> None:
         """Write the standby command register 8003 (write 1=standby, 2=normal)."""
-        try:
-            await self._brink.set_standby_mode(value)
+        await self._async_write(self._brink.set_standby_mode(value))
 
-            self.standby_mode = 1 if value == 1 else 0
-            self.async_update_listeners()
-        except Exception as e:
-            _LOGGER.error("Set standby mode failed: %s", e)
+        self.standby_mode = 1 if value == 1 else 0
+        self.async_update_listeners()
 
     async def set_signal_output(self, value: int) -> None:
         """Write the signal output setting register (6170)."""
-        try:
-            await self._brink.set_signal_output(value)
+        await self._async_write(self._brink.set_signal_output(value))
 
-            # Optimistically reflect the new value and notify entities. We deliberately do
-            # NOT force an immediate refresh: the unit applies this setting with a short
-            # internal delay, so re-reading 6170 now returns the old value and snaps the
-            # select back. The regular 5s poll confirms it once the unit has committed.
-            self.signal_output = value
-            self.async_update_listeners()
-        except Exception as e:
-            _LOGGER.error("Set signal output failed: %s", e)
+        # Optimistically reflect the new value and notify entities. We deliberately do
+        # NOT force an immediate refresh: the unit applies this setting with a short
+        # internal delay, so re-reading 6170 now returns the old value and snaps the
+        # select back. The regular 5s poll confirms it once the unit has committed.
+        self.signal_output = value
+        self.async_update_listeners()
 
     async def reset_filter_warning(self) -> None:
-        try:
-            await self._brink.reset_filter_warning()
-        except Exception as e:
-            _LOGGER.error("Reset filter warning failed: %s", e)
+        await self._async_write(self._brink.reset_filter_warning())
 
     async def set_filter_warning_days(self, days: int) -> None:
-        try:
-            await self._brink.set_filter_warning_days(days)
-            await self.async_request_refresh()
-        except Exception as e:
-            _LOGGER.error("Set filter warning days failed: %s", e)
+        await self._async_write(self._brink.set_filter_warning_days(days))
+        await self.async_request_refresh()
 
     async def set_bypass_mode(self, value: int) -> None:
         """Write the bypass mode override register (6100)."""
-        try:
-            await self._brink.set_bypass_mode(value)
+        await self._async_write(self._brink.set_bypass_mode(value))
 
-            # Optimistically reflect the new value, same as set_signal_output: the
-            # regular 5s poll confirms it once the unit has committed the change.
-            self.bypass_mode = value
-            self.async_update_listeners()
-        except Exception as e:
-            _LOGGER.error("Set bypass mode failed: %s", e)
+        # Optimistically reflect the new value, same as set_signal_output: the
+        # regular 5s poll confirms it once the unit has committed the change.
+        self.bypass_mode = value
+        self.async_update_listeners()
 
     async def set_bypass_temperature_from_dwelling(self, value: float) -> None:
         """Write the bypass-open dwelling temperature threshold (register 6101)."""
-        try:
-            await self._brink.set_bypass_temperature_from_dwelling(value)
-            await self.async_request_refresh()
-        except Exception as e:
-            _LOGGER.error("Set bypass temperature from dwelling failed: %s", e)
+        await self._async_write(self._brink.set_bypass_temperature_from_dwelling(value))
+        await self.async_request_refresh()
 
     async def set_bypass_temperature_from_outside(self, value: float) -> None:
         """Write the bypass-open outside temperature threshold (register 6102)."""
-        try:
-            await self._brink.set_bypass_temperature_from_outside(value)
-            await self.async_request_refresh()
-        except Exception as e:
-            _LOGGER.error("Set bypass temperature from outside failed: %s", e)
+        await self._async_write(self._brink.set_bypass_temperature_from_outside(value))
+        await self.async_request_refresh()
 
     async def set_bypass_temperature_hysteresis(self, value: float) -> None:
         """Write the bypass temperature hysteresis (register 6103)."""
-        try:
-            await self._brink.set_bypass_temperature_hysteresis(value)
-            await self.async_request_refresh()
-        except Exception as e:
-            _LOGGER.error("Set bypass temperature hysteresis failed: %s", e)
+        await self._async_write(self._brink.set_bypass_temperature_hysteresis(value))
+        await self.async_request_refresh()
 
     async def set_bypass_boost(self, value: int) -> None:
         """Write the bypass boost register (6104)."""
-        try:
-            await self._brink.set_bypass_boost(value)
+        await self._async_write(self._brink.set_bypass_boost(value))
 
-            self.bypass_boost = value
-            self.async_update_listeners()
-        except Exception as e:
-            _LOGGER.error("Set bypass boost failed: %s", e)
+        self.bypass_boost = value
+        self.async_update_listeners()
+

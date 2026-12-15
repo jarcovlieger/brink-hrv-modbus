@@ -2,6 +2,10 @@
 
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+from homeassistant.exceptions import HomeAssistantError
+from modbus_connection import ModbusError
+
 from custom_components.brink_ventilation.coordinator import BrinkHrvModbusCoordinator
 from custom_components.brink_ventilation.lib.brink import Brink
 
@@ -105,3 +109,27 @@ async def test_set_bypass_boost_writes_through_and_updates_state(hass):
 
     brink.set_bypass_boost.assert_awaited_once_with(1)
     assert coordinator.bypass_boost == 1
+
+
+async def test_failed_write_raises_and_keeps_state(hass):
+    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
+    brink = coordinator._brink
+    brink.set_bypass_boost.side_effect = ModbusError("no response")
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await coordinator.set_bypass_boost(1)
+
+    assert exc_info.value.translation_key == "write_failed"
+    assert coordinator.bypass_boost == 0
+
+
+async def test_failed_mode_switch_does_not_write_position(hass):
+    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
+    brink = coordinator._brink
+    brink.set_modbus_control_switch_mode.side_effect = ModbusError("no response")
+
+    with pytest.raises(HomeAssistantError):
+        await coordinator.set_switch_position(3)
+
+    brink.set_switch_position.assert_not_awaited()
+    assert coordinator.last_fan_position == 1
