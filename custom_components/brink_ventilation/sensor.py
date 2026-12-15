@@ -33,6 +33,9 @@ from .sensors.exhaust_flow_setpoint_sensor import ExhaustFlowSetpointSensor
 from .sensors.exhaust_flow_sensor import ExhaustFlowSensor
 from .sensors.active_function_sensor import ActiveFunctionSensor
 
+# Entities read from the coordinator; it polls the unit, so no limit is needed.
+PARALLEL_UPDATES = 0
+
 _LOGGER = logging.getLogger(__name__)
 
 async def async_setup_entry(hass, entry, async_add_entities):

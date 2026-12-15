@@ -7,6 +7,9 @@ from .numbers.bypass_temperature_from_dwelling_number import BypassTemperatureFr
 from .numbers.bypass_temperature_from_outside_number import BypassTemperatureFromOutsideNumber
 from .numbers.bypass_temperature_hysteresis_number import BypassTemperatureHysteresisNumber
 
+# Every action writes to the same Modbus unit: run them one at a time.
+PARALLEL_UPDATES = 1
+
 async def async_setup_entry(hass, entry, async_add_entities):
     coordinator = entry.runtime_data
     async_add_entities([

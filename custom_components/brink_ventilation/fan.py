@@ -8,6 +8,9 @@ from homeassistant.components.fan import FanEntity
 
 from .entity import BrinkEntity
 
+# Every action writes to the same Modbus unit: run them one at a time.
+PARALLEL_UPDATES = 1
+
 _LOGGER = logging.getLogger(__name__)
 
 PRESETS = {
