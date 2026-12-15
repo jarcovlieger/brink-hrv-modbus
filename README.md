@@ -39,6 +39,30 @@ This integration requires Home Assistant 2026.10.0 or newer. To install it, foll
 4. Choose how your HRV is connected:
    - <b>Modbus TCP</b>: for a [Modbus gateway](docs/hardware-modbus-gateway.md). Enter the <b>IP</b> of your Modbus gateway and its <b>port</b>.
    - <b>Modbus RTU (serial port)</b>: for a [USB to RS485 converter](docs/hardware-usb-rs485.md) or a [Home Assistant Connect AUX-2](docs/hardware-connect-aux-2.md). Pick the <b>serial port</b> and enter the serial settings configured on your HRV (baud rate, data bits, parity, stop bits). The defaults are 19200 baud, 8 data bits, even parity, 1 stop bit.
+5. Fill in the parameters of the chosen connection type (see below) and click <b>Submit</b>. The integration reads the HRV before it creates the entry; if the HRV does not answer you get "Failed to connect" and can correct the values.
+
+### Setup parameters
+
+#### Modbus TCP
+
+| Parameter | Required | Default | Description |
+|---|---|---|---|
+| Host | Yes | | Hostname or IP address of the Modbus TCP gateway that is connected to the HRV. Each host can be set up once. |
+| Port | No | 502 | TCP port the gateway listens on for Modbus TCP. |
+
+#### Modbus RTU (serial port)
+
+| Parameter | Required | Default | Description |
+|---|---|---|---|
+| Serial port | Yes | First detected port not used by another Brink entry | The serial port of the USB to RS485 converter, or a port shared over the network by a serial proxy (for example `esphome-hass://aux2/uart0` for a Connect AUX-2). Each serial port can be set up once. |
+| Baud rate | Yes | 19200 | Must match the baud rate configured on the HRV. One of 1200, 2400, 4800, 9600, 19200, 38400, 57600 or 115200. |
+| Data bits | Yes | 8 | Must match the data bits configured on the HRV: 7 or 8. |
+| Parity | Yes | Even | Must match the parity configured on the HRV: None, Even or Odd. |
+| Stop bits | Yes | 1 | Must match the stop bits configured on the HRV: 1 or 2. |
+
+The integration talks to Modbus device address 20, the default address of the Brink HRV. It is not a setup parameter, so leave the address on the HRV at 20.
+
+These parameters can't be changed after setup. To use other values, delete the integration entry (see [Removal](#removal)) and add it again. The integration has no further options.
 
 ## Removal
 1. Navigate to <b>Settings -> Devices & Services</b>
