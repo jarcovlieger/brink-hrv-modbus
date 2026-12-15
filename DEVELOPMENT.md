@@ -23,6 +23,17 @@ This repo ships a lightweight [dev container](https://containers.dev/) for worki
 
 Code changes under `custom_components/brink_ventilation` require restarting `scripts/develop` (Ctrl+C, then rerun) to take effect — there is no hot reload.
 
+## Tests and coverage
+
+Run the tests with coverage, the same way the `Tests` workflow does:
+
+```bash
+scripts/test --cov=custom_components.brink_ventilation --cov-report=term-missing
+coverage report --include="custom_components/brink_ventilation/config_flow.py" --fail-under=100
+```
+
+The second command fails unless the config flow is fully covered, which the Bronze quality scale rule `config-flow-test-coverage` requires.
+
 ## What's in here
 
 | Path | Purpose |

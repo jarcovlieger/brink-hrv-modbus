@@ -1,7 +1,5 @@
 """Tests for the sensor platform."""
 
-from datetime import timedelta
-
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.sensor import ATTR_STATE_CLASS, SensorStateClass
 from homeassistant.const import (
@@ -17,12 +15,14 @@ from pytest_homeassistant_custom_component.common import (
     mock_restore_cache_with_extra_data,
 )
 
+from custom_components.brink_ventilation.coordinator import SCAN_INTERVAL
+
 from .common import async_setup_integration
 
 
 async def _async_poll(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
     """Let the coordinator run its next poll."""
-    freezer.tick(timedelta(seconds=5))
+    freezer.tick(SCAN_INTERVAL)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
 

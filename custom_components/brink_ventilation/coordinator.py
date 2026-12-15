@@ -14,7 +14,9 @@ from .lib.brink import Brink
 
 _LOGGER = logging.getLogger(__name__)
 
-SCAN_INTERVAL = timedelta(seconds=5)
+# The unit is local, but its values (temperatures, flows, counters) change slowly.
+# Writes refresh at once or assume the new value, so controls stay responsive.
+SCAN_INTERVAL = timedelta(seconds=15)
 
 
 class BrinkHrvModbusCoordinator(DataUpdateCoordinator[UpdateReport]):
@@ -92,7 +94,7 @@ class BrinkHrvModbusCoordinator(DataUpdateCoordinator[UpdateReport]):
         # Optimistically reflect the new value and notify entities. We deliberately do
         # NOT force an immediate refresh: the unit applies this setting with a short
         # internal delay, so re-reading 6170 now returns the old value and snaps the
-        # select back. The regular 5s poll confirms it once the unit has committed.
+        # select back. The regular poll confirms it once the unit has committed.
         settings.assume("signal_output", value)
         self.async_update_listeners()
 
@@ -109,7 +111,7 @@ class BrinkHrvModbusCoordinator(DataUpdateCoordinator[UpdateReport]):
         await self._async_write(bypass.write("mode", value))
 
         # Optimistically reflect the new value, same as set_signal_output: the
-        # regular 5s poll confirms it once the unit has committed the change.
+        # regular poll confirms it once the unit has committed the change.
         bypass.assume("mode", value)
         self.async_update_listeners()
 
