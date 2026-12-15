@@ -1,13 +1,18 @@
 """Tests for the sensor platform."""
 
+from unittest.mock import MagicMock
+
+import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.sensor import ATTR_STATE_CLASS, SensorStateClass
 from homeassistant.const import (
     ATTR_DEVICE_CLASS,
+    ATTR_ICON,
     ATTR_UNIT_OF_MEASUREMENT,
     STATE_UNAVAILABLE,
 )
 from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import entity_registry as er
 from modbus_connection import IllegalDataAddressError, ModbusConnectionError
 from modbus_connection.mock import MockModbusUnit
 from pytest_homeassistant_custom_component.common import (
@@ -16,6 +21,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.brink_ventilation.coordinator import SCAN_INTERVAL
+from custom_components.brink_ventilation.sensors.total_sensor import BrinkTotalSensor
 
 from .common import async_setup_integration
 
@@ -156,3 +162,105 @@ async def test_counter_ignores_small_dip(
     brink_unit.input[4113] = [0, 10]  # a reset, not a glitch
     await _async_poll(hass, freezer)
     assert hass.states.get("sensor.brink_hrv_modbus_operating_hours").state == "10"
+
+
+@pytest.mark.parametrize(
+    ("status", "state", "icon"),
+    [
+        pytest.param(3, "Idle", "mdi:fan-off", id="idle"),
+        pytest.param(4, "Running", "mdi:fan", id="running"),
+        pytest.param(6, "Error", "mdi:fan-alert", id="error"),
+        pytest.param(0, "Unknown", "mdi:fan-alert", id="unknown"),
+    ],
+)
+async def test_fan_status_sensors_map_status_to_name_and_icon(
+    hass: HomeAssistant, brink_unit: MockModbusUnit, status: int, state: str, icon: str
+) -> None:
+    brink_unit.input[4030] = status
+    brink_unit.input[4040] = status
+
+    await async_setup_integration(hass)
+
+    for entity_id in (
+        "sensor.brink_hrv_modbus_supply_fan_status",
+        "sensor.brink_hrv_modbus_exhaust_fan_status",
+    ):
+        sensor = hass.states.get(entity_id)
+        assert sensor is not None, f"{entity_id} was not set up"
+        assert sensor.state == state
+        assert sensor.attributes[ATTR_ICON] == icon
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_co2_sensors_report_concentration_and_status(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    # Status and concentration of sensor 1 to 4.
+    brink_unit.input[4200] = [4, 450, 2, 600, 0, 700, 6, 800]
+
+    await async_setup_integration(hass)
+
+    for number, status, ppm in (
+        (1, "Running", "450"),
+        (2, "Idle", "600"),
+        (3, "Error", "700"),
+        (4, "Self Test", "800"),
+    ):
+        sensor = hass.states.get(f"sensor.brink_hrv_modbus_co2_sensor_{number}")
+        assert sensor is not None, f"CO2 sensor {number} was not set up"
+        assert sensor.state == ppm
+        assert sensor.attributes[ATTR_UNIT_OF_MEASUREMENT] == "ppm"
+        assert sensor.attributes[ATTR_DEVICE_CLASS] == "carbon_dioxide"
+        status_sensor = hass.states.get(
+            f"sensor.brink_hrv_modbus_co2_sensor_{number}_status"
+        )
+        assert status_sensor is not None, f"CO2 sensor {number} status was not set up"
+        assert status_sensor.state == status
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_co2_status_sensors_fall_back_to_unknown(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.input[4200] = [99, 0, 99, 0, 99, 0, 99, 0]
+
+    await async_setup_integration(hass)
+
+    for number in range(1, 5):
+        state = hass.states.get(f"sensor.brink_hrv_modbus_co2_sensor_{number}_status")
+        assert state.state == "Unknown"
+
+
+async def test_co2_sensors_are_disabled_by_default(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    await async_setup_integration(hass)
+    entity_registry = er.async_get(hass)
+
+    for number in range(1, 5):
+        for suffix in ("", "_status"):
+            entity_id = f"sensor.brink_hrv_modbus_co2_sensor_{number}{suffix}"
+            entry = entity_registry.async_get(entity_id)
+            assert entry is not None, f"{entity_id} is not registered"
+            assert entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+            assert hass.states.get(entity_id) is None
+
+
+def test_total_sensor_needs_read_value() -> None:
+    sensor = BrinkTotalSensor(MagicMock(), "entry")
+
+    with pytest.raises(NotImplementedError):
+        sensor._read_value()
+
+
+def test_total_sensor_keeps_value_when_nothing_was_read() -> None:
+    class Counter(BrinkTotalSensor):
+        def _read_value(self) -> None:
+            return None
+
+    sensor = Counter(MagicMock(), "entry")
+    sensor._attr_native_value = 1200
+
+    sensor._process_data()
+
+    assert sensor.native_value == 1200

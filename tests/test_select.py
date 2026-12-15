@@ -51,3 +51,15 @@ async def test_signal_output_select_shows_new_option_before_unit_commits(
     await hass.async_block_till_done()
 
     assert hass.states.get("select.brink_hrv_modbus_signal_output").state == "Error Status"
+
+
+async def test_selects_show_unknown_for_a_value_without_option(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.holding[6100] = 9
+    brink_unit.holding[6170] = 9
+
+    await async_setup_integration(hass)
+
+    assert hass.states.get("select.brink_hrv_modbus_bypass_mode").state == "unknown"
+    assert hass.states.get("select.brink_hrv_modbus_signal_output").state == "unknown"

@@ -12,7 +12,13 @@ from homeassistant.components.modbus.connection import (
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.selector import SerialPortSelector
-from modbus_connection import ModbusConnectionError, ModbusSerialParams, ModbusTcpParams
+from modbus_connection import (
+    IllegalDataAddressError,
+    ModbusConnectionError,
+    ModbusError,
+    ModbusSerialParams,
+    ModbusTcpParams,
+)
 from modbus_connection.mock import MockModbusUnit
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -128,6 +134,15 @@ async def test_tcp_flow_creates_entry_on_successful_connection(
         pytest.param(CONNECTION_SERIAL, SERIAL_INPUT, SERIAL_DATA, id="serial"),
     ],
 )
+@pytest.mark.parametrize(
+    "error",
+    [
+        # The link is dead: the first request raises.
+        pytest.param(ModbusConnectionError("no answer"), id="no-link"),
+        # The unit is reached but rejects every request, so no sub-system reads.
+        pytest.param(IllegalDataAddressError(), id="no-sub-system"),
+    ],
+)
 @pytest.mark.usefixtures("mock_setup_entry")
 async def test_flow_recovers_after_hrv_did_not_answer(
     hass: HomeAssistant,
@@ -136,12 +151,11 @@ async def test_flow_recovers_after_hrv_did_not_answer(
     connection_type: str,
     user_input: dict[str, Any],
     expected_data: dict[str, Any],
+    error: ModbusError,
 ) -> None:
     # Every attempt opens a new connection: the first one reaches a silent HRV.
     silent_connection = ReopenableMockModbusConnection()
-    silent_connection.for_unit(DEVICE_ID).fail_requests(
-        ModbusConnectionError("no answer")
-    )
+    silent_connection.for_unit(DEVICE_ID).fail_requests(error)
     mock_shared_modbus_connection.return_value = silent_connection
 
     result = await _start_flow(hass, connection_type)
