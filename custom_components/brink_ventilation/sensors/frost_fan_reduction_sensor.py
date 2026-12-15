@@ -12,6 +12,7 @@ class FrostFanReductionSensor(BrinkEntity, SensorEntity):
     """Frost Fan Reduction Sensor (register 4072)"""
 
     _attr_name = "Frost Fan Reduction"
+    _subsystem = "frost"
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:fan-minus"
@@ -23,4 +24,4 @@ class FrostFanReductionSensor(BrinkEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return self.coordinator.frost_fan_reduction
+        return self.device.frost.fan_reduction

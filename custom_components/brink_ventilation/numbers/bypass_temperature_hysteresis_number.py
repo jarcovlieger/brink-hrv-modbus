@@ -12,6 +12,7 @@ class BypassTemperatureHysteresisNumber(BrinkEntity, NumberEntity):
 
     _attr_has_entity_name = True
     _attr_name = "Bypass Temperature Hysteresis"
+    _subsystem = "bypass_settings"
     _attr_icon = "mdi:thermometer-lines"
     _attr_entity_category = EntityCategory.CONFIG
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
@@ -26,7 +27,7 @@ class BypassTemperatureHysteresisNumber(BrinkEntity, NumberEntity):
 
     @property
     def native_value(self):
-        return self.coordinator.bypass_temperature_hysteresis
+        return self.device.bypass_settings.temperature_hysteresis
 
     async def async_set_native_value(self, value: float) -> None:
         """Write the new hysteresis value to the unit."""

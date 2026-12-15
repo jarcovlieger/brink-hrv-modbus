@@ -1,135 +1,215 @@
 """Unit tests for the Brink HRV Modbus coordinator."""
 
-from unittest.mock import AsyncMock, MagicMock
+import logging
 
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from modbus_connection import ModbusError
+from homeassistant.helpers.update_coordinator import UpdateFailed
+from modbus_connection import (
+    IllegalDataAddressError,
+    ModbusConnectionError,
+    ModbusTimeoutError,
+)
+from modbus_connection.mock import MockModbusUnit
 
 from custom_components.brink_ventilation.coordinator import BrinkHrvModbusCoordinator
 from custom_components.brink_ventilation.lib.brink import Brink
 
 
-def _mock_brink() -> MagicMock:
-    """A Brink instance whose data-fetch methods all resolve successfully."""
-    brink = MagicMock(spec=Brink)
-    for attr in dir(Brink):
-        if attr.startswith("get_"):
-            setattr(brink, attr, AsyncMock(return_value=0))
-    return brink
+@pytest.fixture
+def coordinator(hass: HomeAssistant, brink_unit: MockModbusUnit) -> BrinkHrvModbusCoordinator:
+    return BrinkHrvModbusCoordinator(hass, None, Brink(brink_unit))
 
 
-async def test_update_data_populates_flow_attributes(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
-    brink = coordinator._brink
-    brink.get_supply_fan_flow_setpoint = AsyncMock(return_value=100)
-    brink.get_supply_fan_flow = AsyncMock(return_value=95)
-    brink.get_exhaust_fan_flow_setpoint = AsyncMock(return_value=90)
-    brink.get_exhaust_fan_flow = AsyncMock(return_value=85)
+async def test_update_returns_report_and_fills_device(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.input[4031] = [100, 95]
+    brink_unit.holding[6100] = 2
 
-    await coordinator._async_update_data()
+    report = await coordinator._async_update_data()
 
-    assert coordinator.supply_flow_setpoint == 100
-    assert coordinator.supply_flow == 95
-    assert coordinator.exhaust_flow_setpoint == 90
-    assert coordinator.exhaust_flow == 85
+    assert report.updated == set(Brink.ALL)
+    assert coordinator.device.ventilation.supply_flow_setpoint == 100
+    assert coordinator.device.ventilation.supply_flow == 95
+    assert coordinator.device.bypass_settings.mode == 2
 
 
-async def test_update_data_populates_active_function(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
-    brink = coordinator._brink
-    brink.get_active_function = AsyncMock(return_value=8)
-    brink.get_bypass_mode = AsyncMock(return_value=2)
-    brink.get_bypass_temperature_from_dwelling = AsyncMock(return_value=22.0)
-    brink.get_bypass_temperature_from_outside = AsyncMock(return_value=10.0)
-    brink.get_bypass_temperature_hysteresis = AsyncMock(return_value=2.0)
-    brink.get_bypass_boost = AsyncMock(return_value=1)
+async def test_failing_sub_system_is_reported_and_logged_once(
+    coordinator: BrinkHrvModbusCoordinator,
+    brink_unit: MockModbusUnit,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    brink_unit.fail_read(4200, IllegalDataAddressError(), register_type="input")
 
-    await coordinator._async_update_data()
+    with caplog.at_level(logging.WARNING):
+        first = await coordinator._async_update_data()
+        second = await coordinator._async_update_data()
 
-    assert coordinator.active_function == 8
-    assert coordinator.bypass_mode == 2
-    assert coordinator.bypass_temperature_from_dwelling == 22.0
-    assert coordinator.bypass_temperature_from_outside == 10.0
-    assert coordinator.bypass_temperature_hysteresis == 2.0
-    assert coordinator.bypass_boost == 1
+    assert set(first.failed) == set(second.failed) == {"co2"}
+    assert "co2" not in second.updated
+    assert caplog.text.count("Failed to fetch co2") == 1
+
+    # It is logged again when it fails again after recovering.
+    brink_unit.fail_read(4200, None, register_type="input")
+    assert (await coordinator._async_update_data()).failed == {}
+    brink_unit.fail_read(4200, IllegalDataAddressError(), register_type="input")
+    with caplog.at_level(logging.WARNING):
+        await coordinator._async_update_data()
+    assert caplog.text.count("Failed to fetch co2") == 2
 
 
-async def test_set_bypass_mode_writes_through_and_updates_state(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
-    brink = coordinator._brink
+async def test_update_fails_when_no_sub_system_answers(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.fail_requests(IllegalDataAddressError())
+
+    with pytest.raises(UpdateFailed):
+        await coordinator._async_update_data()
+
+
+@pytest.mark.parametrize(
+    "error", [ModbusConnectionError("link down"), ModbusTimeoutError("no answer")]
+)
+async def test_update_fails_on_dead_link(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit, error
+) -> None:
+    brink_unit.fail_requests(error)
+
+    with pytest.raises(UpdateFailed):
+        await coordinator._async_update_data()
+
+
+async def _first_refresh(coordinator: BrinkHrvModbusCoordinator) -> None:
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+
+
+async def test_set_bypass_mode_writes_and_assumes_value(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    await _first_refresh(coordinator)
 
     await coordinator.set_bypass_mode(1)
 
-    brink.set_bypass_mode.assert_awaited_once_with(1)
-    assert coordinator.bypass_mode == 1
+    assert brink_unit.holding[6100] == 1
+    assert coordinator.device.bypass_settings.mode == 1
 
 
-async def test_set_bypass_temperature_from_dwelling_writes_through_and_refreshes(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
-    brink = coordinator._brink
-    brink.get_bypass_temperature_from_dwelling = AsyncMock(return_value=23.5)
+async def test_set_signal_output_does_not_read_back_at_once(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    await _first_refresh(coordinator)
+    brink_unit.read_events.clear()
 
-    await coordinator.set_bypass_temperature_from_dwelling(23.5)
+    await coordinator.set_signal_output(2)
+
+    assert brink_unit.holding[6170] == 2
+    assert coordinator.device.settings.signal_output == 2
+    assert brink_unit.read_events == []
+
+
+async def test_set_standby_mode_assumes_readback_value(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    await _first_refresh(coordinator)
+
+    await coordinator.set_standby_mode(1)
+    assert brink_unit.holding[8003] == 1
+    assert coordinator.device.control.standby == 1
+
+    await coordinator.set_standby_mode(2)
+    assert brink_unit.holding[8003] == 2
+    assert coordinator.device.control.standby == 0
+
+
+@pytest.mark.parametrize(
+    ("setter", "field", "address"),
+    [
+        ("set_bypass_temperature_from_dwelling", "temperature_from_dwelling", 6101),
+        ("set_bypass_temperature_from_outside", "temperature_from_outside", 6102),
+        ("set_bypass_temperature_hysteresis", "temperature_hysteresis", 6103),
+    ],
+)
+async def test_set_bypass_temperature_writes_and_refreshes(
+    coordinator: BrinkHrvModbusCoordinator,
+    brink_unit: MockModbusUnit,
+    setter: str,
+    field: str,
+    address: int,
+) -> None:
+    await _first_refresh(coordinator)
+
+    await getattr(coordinator, setter)(23.5)
     await coordinator.async_shutdown()  # cancel the debouncer's pending cooldown timer
 
-    brink.set_bypass_temperature_from_dwelling.assert_awaited_once_with(23.5)
-    assert coordinator.bypass_temperature_from_dwelling == 23.5
+    assert brink_unit.holding[address] == 235
+    assert getattr(coordinator.device.bypass_settings, field) == 23.5
 
 
-async def test_set_bypass_temperature_from_outside_writes_through_and_refreshes(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
-    brink = coordinator._brink
-    brink.get_bypass_temperature_from_outside = AsyncMock(return_value=9.5)
+async def test_set_filter_warning_days_writes_and_refreshes(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    await _first_refresh(coordinator)
 
-    await coordinator.set_bypass_temperature_from_outside(9.5)
-    await coordinator.async_shutdown()  # cancel the debouncer's pending cooldown timer
+    await coordinator.set_filter_warning_days(120)
+    await coordinator.async_shutdown()
 
-    brink.set_bypass_temperature_from_outside.assert_awaited_once_with(9.5)
-    assert coordinator.bypass_temperature_from_outside == 9.5
-
-
-async def test_set_bypass_temperature_hysteresis_writes_through_and_refreshes(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
-    brink = coordinator._brink
-    brink.get_bypass_temperature_hysteresis = AsyncMock(return_value=1.5)
-
-    await coordinator.set_bypass_temperature_hysteresis(1.5)
-    await coordinator.async_shutdown()  # cancel the debouncer's pending cooldown timer
-
-    brink.set_bypass_temperature_hysteresis.assert_awaited_once_with(1.5)
-    assert coordinator.bypass_temperature_hysteresis == 1.5
+    assert brink_unit.holding[6120] == 120
+    assert coordinator.device.settings.filter_warning_days == 120
 
 
-async def test_set_bypass_boost_writes_through_and_updates_state(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
-    brink = coordinator._brink
+async def test_set_bypass_boost_writes_and_assumes_value(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    await _first_refresh(coordinator)
 
     await coordinator.set_bypass_boost(1)
 
-    brink.set_bypass_boost.assert_awaited_once_with(1)
-    assert coordinator.bypass_boost == 1
+    assert brink_unit.holding[6104] == 1
+    assert coordinator.device.bypass_settings.boost == 1
 
 
-async def test_failed_write_raises_and_keeps_state(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
-    brink = coordinator._brink
-    brink.set_bypass_boost.side_effect = ModbusError("no response")
+async def test_reset_filter_warning_writes_register(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    await coordinator.reset_filter_warning()
+
+    assert brink_unit.holding[8010] == 1
+
+
+async def test_failed_write_raises_and_keeps_state(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    await _first_refresh(coordinator)
+    brink_unit.fail_write(6104, ModbusConnectionError("no response"))
 
     with pytest.raises(HomeAssistantError) as exc_info:
         await coordinator.set_bypass_boost(1)
 
     assert exc_info.value.translation_key == "write_failed"
-    assert coordinator.bypass_boost == 0
+    assert coordinator.device.bypass_settings.boost == 0
 
 
-async def test_failed_mode_switch_does_not_write_position(hass):
-    coordinator = BrinkHrvModbusCoordinator(hass, None, _mock_brink())
-    brink = coordinator._brink
-    brink.set_modbus_control_switch_mode.side_effect = ModbusError("no response")
+async def test_failed_mode_switch_does_not_write_position(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.fail_write(8000, ModbusConnectionError("no response"))
 
     with pytest.raises(HomeAssistantError):
         await coordinator.set_switch_position(3)
 
-    brink.set_switch_position.assert_not_awaited()
+    assert 8001 not in brink_unit.holding
     assert coordinator.last_fan_position == 1
+
+
+async def test_set_switch_position_remembers_last_position(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    await coordinator.set_switch_position(3)
+    await coordinator.set_switch_position(0)
+
+    assert brink_unit.holding[8000] == 1
+    assert brink_unit.holding[8001] == 0
+    assert coordinator.last_fan_position == 3

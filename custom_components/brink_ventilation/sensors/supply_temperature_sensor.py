@@ -13,6 +13,7 @@ class SupplyTemperatureSensor(BrinkEntity, SensorEntity):
     """Supply Temperature Sensor"""
 
     _attr_name = "Supply Temperature"
+    _subsystem = "ventilation"
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
     _attr_device_class = SensorDeviceClass.TEMPERATURE
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -24,4 +25,4 @@ class SupplyTemperatureSensor(BrinkEntity, SensorEntity):
         
     @property
     def native_value(self):
-        return self.coordinator.supply_temperature
+        return self.device.ventilation.supply_temperature

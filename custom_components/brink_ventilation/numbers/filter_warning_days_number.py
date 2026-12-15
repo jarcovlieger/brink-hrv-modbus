@@ -12,6 +12,7 @@ class FilterWarningDaysNumber(BrinkEntity, NumberEntity):
 
     _attr_has_entity_name = True
     _attr_name = "Days Before Filter Warning"
+    _subsystem = "settings"
     _attr_icon = "mdi:air-filter"
     _attr_entity_category = EntityCategory.CONFIG
     _attr_native_unit_of_measurement = UnitOfTime.DAYS
@@ -26,7 +27,7 @@ class FilterWarningDaysNumber(BrinkEntity, NumberEntity):
 
     @property
     def native_value(self):
-        return self.coordinator.filter_warning_days
+        return self.device.settings.filter_warning_days
 
     async def async_set_native_value(self, value: float) -> None:
         """Write the new number of days before a filter warning to the unit."""

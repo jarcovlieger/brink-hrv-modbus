@@ -13,6 +13,7 @@ class ExhaustFlowSensor(BrinkEntity, SensorEntity):
     """Exhaust Flow Sensor"""
 
     _attr_name = "Exhaust Flow"
+    _subsystem = "ventilation"
     _attr_native_unit_of_measurement = UnitOfVolumeFlowRate.CUBIC_METERS_PER_HOUR
     _attr_device_class = SensorDeviceClass.VOLUME_FLOW_RATE
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -24,4 +25,4 @@ class ExhaustFlowSensor(BrinkEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return self.coordinator.exhaust_flow
+        return self.device.ventilation.exhaust_flow

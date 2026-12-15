@@ -1,53 +1,27 @@
 """Tests for the switch platform."""
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from homeassistant.core import HomeAssistant
+from modbus_connection.mock import MockModbusUnit
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-from custom_components.brink_ventilation.const import CONF_HOST, CONF_PORT, DOMAIN
-from custom_components.brink_ventilation.lib.brink import Brink
-
-USER_INPUT = {CONF_HOST: "192.168.1.50", CONF_PORT: 502}
+from .common import async_setup_integration
 
 
-def _mock_brink() -> MagicMock:
-    """A Brink instance whose data-fetch methods all resolve successfully."""
-    brink = MagicMock(spec=Brink)
-    for attr in dir(Brink):
-        if attr.startswith("get_"):
-            setattr(brink, attr, AsyncMock(return_value=0))
-    return brink
+async def test_bypass_boost_switch_reports_on_state(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.holding[6104] = 1
 
-
-async def test_bypass_boost_switch_reports_on_state(hass):
-    entry = MockConfigEntry(domain=DOMAIN, data=USER_INPUT)
-    entry.add_to_hass(hass)
-
-    brink = _mock_brink()
-    brink.get_bypass_boost = AsyncMock(return_value=1)
-
-    with patch(
-        "custom_components.brink_ventilation.Brink", return_value=brink
-    ):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
+    await async_setup_integration(hass)
 
     state = hass.states.get("switch.brink_hrv_modbus_bypass_boost")
     assert state is not None
     assert state.state == "on"
 
 
-async def test_bypass_boost_switch_turn_on_writes_register(hass):
-    entry = MockConfigEntry(domain=DOMAIN, data=USER_INPUT)
-    entry.add_to_hass(hass)
-
-    brink = _mock_brink()
-
-    with patch(
-        "custom_components.brink_ventilation.Brink", return_value=brink
-    ):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
+async def test_bypass_boost_switch_turn_on_writes_register(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    await async_setup_integration(hass)
 
     await hass.services.async_call(
         "switch",
@@ -56,20 +30,15 @@ async def test_bypass_boost_switch_turn_on_writes_register(hass):
         blocking=True,
     )
 
-    brink.set_bypass_boost.assert_awaited_once_with(1)
+    assert brink_unit.holding[6104] == 1
+    assert hass.states.get("switch.brink_hrv_modbus_bypass_boost").state == "on"
 
 
-async def test_bypass_boost_switch_turn_off_writes_register(hass):
-    entry = MockConfigEntry(domain=DOMAIN, data=USER_INPUT)
-    entry.add_to_hass(hass)
-
-    brink = _mock_brink()
-
-    with patch(
-        "custom_components.brink_ventilation.Brink", return_value=brink
-    ):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
+async def test_bypass_boost_switch_turn_off_writes_register(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.holding[6104] = 1
+    await async_setup_integration(hass)
 
     await hass.services.async_call(
         "switch",
@@ -78,4 +47,22 @@ async def test_bypass_boost_switch_turn_off_writes_register(hass):
         blocking=True,
     )
 
-    brink.set_bypass_boost.assert_awaited_once_with(0)
+    assert brink_unit.holding[6104] == 0
+    assert hass.states.get("switch.brink_hrv_modbus_bypass_boost").state == "off"
+
+
+async def test_standby_switch(hass: HomeAssistant, brink_unit: MockModbusUnit) -> None:
+    await async_setup_integration(hass)
+    entity_id = "switch.brink_hrv_modbus_standby"
+
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": entity_id}, blocking=True
+    )
+    assert brink_unit.holding[8003] == 1
+    assert hass.states.get(entity_id).state == "on"
+
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": entity_id}, blocking=True
+    )
+    assert brink_unit.holding[8003] == 2
+    assert hass.states.get(entity_id).state == "off"

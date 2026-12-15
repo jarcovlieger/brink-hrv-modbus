@@ -13,6 +13,7 @@ class CO2Sensor3Sensor(BrinkEntity, SensorEntity):
     """CO2 Sensor 3 Sensor"""
 
     _attr_name = "CO2 Sensor 3"
+    _subsystem = "co2"
     _attr_native_unit_of_measurement = CONCENTRATION_PARTS_PER_MILLION
     _attr_device_class = SensorDeviceClass.CO2
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -25,4 +26,4 @@ class CO2Sensor3Sensor(BrinkEntity, SensorEntity):
         
     @property
     def native_value(self):
-        return self.coordinator.CO2_sensor_3
+        return self.device.co2.sensor_3

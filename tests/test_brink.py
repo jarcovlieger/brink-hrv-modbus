@@ -1,105 +1,259 @@
-"""Unit tests for the Brink register map."""
+"""Unit tests for the Brink device model, run against the in-memory Modbus unit."""
 
 import pytest
-from modbus_connection import ModbusConnectionError
-from modbus_connection.mock import MockModbusUnit
+from modbus_connection import (
+    IllegalDataAddressError,
+    ModbusConnectionError,
+)
+from modbus_connection.mock import MockModbusUnit, ReadEvent
 
 from custom_components.brink_ventilation.lib.brink import Brink
 
 
-@pytest.mark.parametrize(
-    ("method_name", "address"),
-    [
-        ("get_supply_fan_flow_setpoint", 4031),
-        ("get_supply_fan_flow", 4032),
-        ("get_exhaust_fan_flow_setpoint", 4041),
-        ("get_exhaust_fan_flow", 4042),
-        ("get_active_function", 4020),
-    ],
-)
-async def test_input_register_getter_reads_unscaled_value(
-    brink_unit: MockModbusUnit, method_name: str, address: int
-) -> None:
-    """Flow registers are already whole m3/h, unlike temperature registers."""
-    brink_unit.input[address] = 350
+async def test_update_reads_every_sub_system(brink_unit: MockModbusUnit) -> None:
+    report = await Brink(brink_unit).async_update()
 
-    assert await getattr(Brink(brink_unit), method_name)() == 350
+    assert report.updated == set(Brink.ALL)
+    assert report.failed == {}
 
 
-async def test_supply_temperature_is_scaled_to_degrees(
+async def test_update_reads_contiguous_registers_in_one_request(
     brink_unit: MockModbusUnit,
 ) -> None:
-    brink_unit.input[4036] = 215
+    await Brink(brink_unit).async_update()
 
-    assert await Brink(brink_unit).get_supply_fan_temperature() == 21.5
+    assert sorted(brink_unit.read_events, key=lambda e: (e.register_type, e.address)) == [
+        ReadEvent("holding", 6100, 5),
+        ReadEvent("holding", 6120, 1),
+        ReadEvent("holding", 6170, 1),
+        ReadEvent("holding", 8000, 2),
+        ReadEvent("holding", 8003, 1),
+        ReadEvent("input", 4020, 1),
+        ReadEvent("input", 4030, 3),
+        ReadEvent("input", 4036, 2),
+        ReadEvent("input", 4040, 3),
+        ReadEvent("input", 4046, 2),
+        ReadEvent("input", 4050, 1),
+        ReadEvent("input", 4060, 2),
+        ReadEvent("input", 4070, 3),
+        ReadEvent("input", 4100, 1),
+        ReadEvent("input", 4113, 5),
+        ReadEvent("input", 4200, 8),
+    ]
 
 
-async def test_operating_hours_combines_two_registers(
-    brink_unit: MockModbusUnit,
+async def test_ventilation_values(brink_unit: MockModbusUnit) -> None:
+    brink_unit.input[4020] = 8
+    brink_unit.input[4030] = [4, 100, 95]
+    brink_unit.input[4036] = [215, 55]
+    brink_unit.input[4040] = [3, 90, 85]
+    brink_unit.input[4046] = [198, 60]
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    ventilation = device.ventilation
+    assert ventilation.active_function == 8
+    assert ventilation.supply_fan_status == 4
+    assert ventilation.supply_flow_setpoint == 100
+    assert ventilation.supply_flow == 95
+    assert ventilation.supply_temperature == 21.5
+    assert ventilation.supply_humidity == 55
+    assert ventilation.exhaust_fan_status == 3
+    assert ventilation.exhaust_flow_setpoint == 90
+    assert ventilation.exhaust_flow == 85
+    assert ventilation.exhaust_temperature == 19.8
+    assert ventilation.exhaust_humidity == 60
+
+
+async def test_temperature_below_zero(brink_unit: MockModbusUnit) -> None:
+    brink_unit.input[4036] = 0x10000 - 25  # -2.5 degrees as a signed word
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    assert device.ventilation.supply_temperature == -2.5
+
+
+async def test_status_values(brink_unit: MockModbusUnit) -> None:
+    brink_unit.input[4050] = 4
+    brink_unit.input[4060] = [2, 40]
+    brink_unit.input[4070] = [7, 30, 20]
+    brink_unit.input[4200] = [4, 650, 3, 700, 2, 750, 0, 800]
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    assert device.bypass.status == 4
+    assert device.frost.preheater_status == 2
+    assert device.frost.preheater_capacity == 40
+    assert device.frost.frost_status == 7
+    assert device.frost.heater_power == 30
+    assert device.frost.fan_reduction == 20
+    co2 = device.co2
+    assert [co2.sensor_1_status, co2.sensor_2_status, co2.sensor_3_status, co2.sensor_4_status] == [4, 3, 2, 0]
+    assert [co2.sensor_1, co2.sensor_2, co2.sensor_3, co2.sensor_4] == [650, 700, 750, 800]
+
+
+async def test_filter_counters_combine_two_registers(brink_unit: MockModbusUnit) -> None:
+    brink_unit.input[4100] = 1
+    brink_unit.input[4113] = [1, 2, 300, 3, 4]
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    assert device.filter.dirty is True
+    assert device.filter.operating_hours == (1 << 16) | 2
+    assert device.filter.used_hours == 300
+    assert device.filter.used_volume == (3 << 16) | 4
+
+
+@pytest.mark.parametrize(("status", "dirty"), [(0, False), (1, True), (2, False)])
+async def test_filter_dirty_only_on_status_one(
+    brink_unit: MockModbusUnit, status: int, dirty: bool
 ) -> None:
-    brink_unit.input[4113] = [1, 2]
+    brink_unit.input[4100] = status
+    device = Brink(brink_unit)
+    assert device.filter.dirty is None
 
-    assert await Brink(brink_unit).get_operating_hours() == (1 << 16) | 2
+    await device.async_update()
+
+    assert device.filter.dirty is dirty
+
+
+async def test_settings_values(brink_unit: MockModbusUnit) -> None:
+    brink_unit.holding[6100] = [2, 220, 100, 20, 1]
+    brink_unit.holding[6120] = 90
+    brink_unit.holding[6170] = 3
+    brink_unit.holding[8000] = [1, 2]
+    brink_unit.holding[8003] = 1
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    bypass = device.bypass_settings
+    assert bypass.mode == 2
+    assert bypass.temperature_from_dwelling == 22.0
+    assert bypass.temperature_from_outside == 10.0
+    assert bypass.temperature_hysteresis == 2.0
+    assert bypass.boost == 1
+    assert device.settings.filter_warning_days == 90
+    assert device.settings.signal_output == 3
+    assert device.control.mode == 1
+    assert device.control.switch_position == 2
+    assert device.control.standby == 1
 
 
 @pytest.mark.parametrize(
-    ("method_name", "address"),
-    [("get_bypass_mode", 6100), ("get_bypass_boost", 6104)],
-)
-async def test_holding_register_getter_reads_value(
-    brink_unit: MockModbusUnit, method_name: str, address: int
-) -> None:
-    brink_unit.holding[address] = 2
-
-    assert await getattr(Brink(brink_unit), method_name)() == 2
-
-
-@pytest.mark.parametrize(
-    ("method_name", "address"),
-    [("set_bypass_mode", 6100), ("set_bypass_boost", 6104)],
-)
-async def test_holding_register_setter_writes_value(
-    brink_unit: MockModbusUnit, method_name: str, address: int
-) -> None:
-    await getattr(Brink(brink_unit), method_name)(1)
-
-    assert brink_unit.holding[address] == 1
-
-
-@pytest.mark.parametrize(
-    ("method_name", "address"),
+    ("field", "address"),
     [
-        ("get_bypass_temperature_from_dwelling", 6101),
-        ("get_bypass_temperature_from_outside", 6102),
-        ("get_bypass_temperature_hysteresis", 6103),
+        ("temperature_from_dwelling", 6101),
+        ("temperature_from_outside", 6102),
+        ("temperature_hysteresis", 6103),
     ],
 )
-async def test_bypass_temperature_getter_scales_to_degrees(
-    brink_unit: MockModbusUnit, method_name: str, address: int
+async def test_bypass_temperature_write_is_scaled(
+    brink_unit: MockModbusUnit, field: str, address: int
 ) -> None:
-    brink_unit.holding[address] = 220
-
-    assert await getattr(Brink(brink_unit), method_name)() == 22.0
-
-
-@pytest.mark.parametrize(
-    ("method_name", "address"),
-    [
-        ("set_bypass_temperature_from_dwelling", 6101),
-        ("set_bypass_temperature_from_outside", 6102),
-        ("set_bypass_temperature_hysteresis", 6103),
-    ],
-)
-async def test_bypass_temperature_setter_writes_scaled_value(
-    brink_unit: MockModbusUnit, method_name: str, address: int
-) -> None:
-    await getattr(Brink(brink_unit), method_name)(22.5)
+    await Brink(brink_unit).bypass_settings.write(field, 22.5)
 
     assert brink_unit.holding[address] == 225
 
 
-async def test_failed_request_raises_modbus_error(brink_unit: MockModbusUnit) -> None:
+@pytest.mark.parametrize(
+    ("component", "field", "address"),
+    [
+        ("bypass_settings", "mode", 6100),
+        ("bypass_settings", "boost", 6104),
+        ("settings", "filter_warning_days", 6120),
+        ("settings", "signal_output", 6170),
+        ("control", "standby", 8003),
+    ],
+)
+async def test_setting_write(
+    brink_unit: MockModbusUnit, component: str, field: str, address: int
+) -> None:
+    await getattr(Brink(brink_unit), component).write(field, 2)
+
+    assert brink_unit.holding[address] == 2
+
+
+async def test_readings_are_read_only(brink_unit: MockModbusUnit) -> None:
+    with pytest.raises(AttributeError):
+        await Brink(brink_unit).ventilation.write("supply_flow", 100)
+
+
+async def test_switch_position_sets_switch_mode_first(brink_unit: MockModbusUnit) -> None:
+    writes = []
+    brink_unit.on_write(lambda event: writes.append((event.address, event.values)))
+
+    await Brink(brink_unit).async_set_switch_position(3)
+
+    assert writes == [(8000, [1]), (8001, [3])]
+
+
+async def test_switch_position_skips_mode_already_set(brink_unit: MockModbusUnit) -> None:
+    brink_unit.holding[8000] = 1
+    device = Brink(brink_unit)
+    await device.async_update()
+    writes = []
+    brink_unit.on_write(lambda event: writes.append((event.address, event.values)))
+
+    await device.async_set_switch_position(2)
+
+    assert writes == [(8001, [2])]
+
+
+async def test_reset_filter_warning_writes_register(brink_unit: MockModbusUnit) -> None:
+    await Brink(brink_unit).async_reset_filter_warning()
+
+    assert brink_unit.holding[8010] == 1
+
+
+async def test_assume_shows_value_until_next_poll(brink_unit: MockModbusUnit) -> None:
+    device = Brink(brink_unit)
+    await device.async_update()
+
+    device.settings.assume("signal_output", 2)
+    assert device.settings.signal_output == 2
+
+    await device.async_update()
+    assert device.settings.signal_output == 0
+
+
+async def test_assume_rejects_unknown_field(brink_unit: MockModbusUnit) -> None:
+    with pytest.raises(AttributeError):
+        Brink(brink_unit).settings.assume("nope", 1)
+
+
+async def test_refused_sub_system_does_not_stop_the_others(
+    brink_unit: MockModbusUnit,
+) -> None:
+    brink_unit.input[4036] = 215
+    brink_unit.fail_read(4201, IllegalDataAddressError(), register_type="input")
+    device = Brink(brink_unit)
+
+    report = await device.async_update()
+
+    assert report.updated == set(Brink.ALL) - {"co2"}
+    assert isinstance(report.failed["co2"], IllegalDataAddressError)
+    assert device.ventilation.supply_temperature == 21.5
+    assert device.co2.sensor_1 is None
+
+
+async def test_dropped_link_raises(brink_unit: MockModbusUnit) -> None:
     brink_unit.fail_requests(ModbusConnectionError("no answer"))
 
     with pytest.raises(ModbusConnectionError):
-        await Brink(brink_unit).get_supply_fan_status()
+        await Brink(brink_unit).async_update()
+
+
+async def test_read_raw_returns_register_values(brink_unit: MockModbusUnit) -> None:
+    brink_unit.input[4036] = 215
+    brink_unit.holding[6120] = 90
+
+    raw = await Brink(brink_unit).async_read_raw()
+
+    assert raw["input"][4036] == 215
+    assert raw["holding"][6120] == 90
+    assert 8010 not in raw["holding"]

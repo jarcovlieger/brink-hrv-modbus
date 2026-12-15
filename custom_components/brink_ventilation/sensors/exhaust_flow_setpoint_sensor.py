@@ -13,6 +13,7 @@ class ExhaustFlowSetpointSensor(BrinkEntity, SensorEntity):
     """Exhaust Flow Setpoint Sensor"""
 
     _attr_name = "Exhaust Flow Setpoint"
+    _subsystem = "ventilation"
     _attr_native_unit_of_measurement = UnitOfVolumeFlowRate.CUBIC_METERS_PER_HOUR
     _attr_device_class = SensorDeviceClass.VOLUME_FLOW_RATE
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -24,4 +25,4 @@ class ExhaustFlowSetpointSensor(BrinkEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return self.coordinator.exhaust_flow_setpoint
+        return self.device.ventilation.exhaust_flow_setpoint

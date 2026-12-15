@@ -15,6 +15,7 @@ class PreheaterStatusSensor(BrinkEntity, SensorEntity):
     """Preheater Status Sensor (register 4060)"""
 
     _attr_name = "Preheater Status"
+    _subsystem = "frost"
     _attr_native_unit_of_measurement = None
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_should_poll = False  # do not call update()
@@ -25,4 +26,4 @@ class PreheaterStatusSensor(BrinkEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return STATUS.get(self.coordinator.preheater_status, "Unknown")
+        return STATUS.get(self.device.frost.preheater_status, "Unknown")

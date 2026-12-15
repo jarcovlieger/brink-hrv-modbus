@@ -17,6 +17,7 @@ class BrinkBypassModeSelect(BrinkEntity, SelectEntity):
 
     _attr_has_entity_name = True
     _attr_name = "Bypass Mode"
+    _subsystem = "bypass_settings"
     _attr_icon = "mdi:valve"
     _attr_entity_category = EntityCategory.CONFIG
     _attr_should_poll = False  # do not call update()
@@ -28,7 +29,7 @@ class BrinkBypassModeSelect(BrinkEntity, SelectEntity):
 
     @property
     def current_option(self):
-        value = self.coordinator.bypass_mode
+        value = self.device.bypass_settings.mode
         for name, option_value in OPTIONS.items():
             if option_value == value:
                 return name

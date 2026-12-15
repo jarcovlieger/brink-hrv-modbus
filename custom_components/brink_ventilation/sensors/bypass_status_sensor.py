@@ -16,6 +16,7 @@ class BypassStatusSensor(BrinkEntity, SensorEntity):
     """Bypass Status Sensor (register 4050)"""
 
     _attr_name = "Bypass Status"
+    _subsystem = "bypass"
     _attr_native_unit_of_measurement = None
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_should_poll = False  # do not call update()
@@ -26,4 +27,4 @@ class BypassStatusSensor(BrinkEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return STATUS.get(self.coordinator.bypass_status, "Unknown")
+        return STATUS.get(self.device.bypass.status, "Unknown")
