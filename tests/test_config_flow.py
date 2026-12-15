@@ -15,7 +15,6 @@ from homeassistant.helpers.selector import SerialPortSelector
 from modbus_connection import (
     IllegalDataAddressError,
     ModbusConnectionError,
-    ModbusError,
     ModbusSerialParams,
     ModbusTcpParams,
 )
@@ -137,10 +136,9 @@ async def test_tcp_flow_creates_entry_on_successful_connection(
 @pytest.mark.parametrize(
     "error",
     [
-        # The link is dead: the first request raises.
-        pytest.param(ModbusConnectionError("no answer"), id="no-link"),
-        # The unit is reached but rejects every request, so no sub-system reads.
-        pytest.param(IllegalDataAddressError(), id="no-sub-system"),
+        pytest.param(ModbusConnectionError("no answer"), id="dead_link"),
+        # The unit answers, but rejects every request: no sub-system is read.
+        pytest.param(IllegalDataAddressError(), id="no_sub_system_read"),
     ],
 )
 @pytest.mark.usefixtures("mock_setup_entry")
@@ -151,12 +149,12 @@ async def test_flow_recovers_after_hrv_did_not_answer(
     connection_type: str,
     user_input: dict[str, Any],
     expected_data: dict[str, Any],
-    error: ModbusError,
+    error: Exception,
 ) -> None:
-    # Every attempt opens a new connection: the first one reaches a silent HRV.
-    silent_connection = ReopenableMockModbusConnection()
-    silent_connection.for_unit(DEVICE_ID).fail_requests(error)
-    mock_shared_modbus_connection.return_value = silent_connection
+    # Every attempt opens a new connection: the first one reaches a failing HRV.
+    failing_connection = ReopenableMockModbusConnection()
+    failing_connection.for_unit(DEVICE_ID).fail_requests(error)
+    mock_shared_modbus_connection.return_value = failing_connection
 
     result = await _start_flow(hass, connection_type)
     result = await hass.config_entries.flow.async_configure(
