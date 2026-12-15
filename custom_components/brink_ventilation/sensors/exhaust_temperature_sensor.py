@@ -13,6 +13,7 @@ class ExhaustTemperatureSensor(BrinkEntity, SensorEntity):
     """Exhaust Temperature Sensor"""
 
     _attr_name = "Exhaust Temperature"
+    _subsystem = "ventilation"
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
     _attr_device_class = SensorDeviceClass.TEMPERATURE
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -24,4 +25,4 @@ class ExhaustTemperatureSensor(BrinkEntity, SensorEntity):
         
     @property
     def native_value(self):
-        return self.coordinator.exhaust_temperature
+        return self.device.ventilation.exhaust_temperature

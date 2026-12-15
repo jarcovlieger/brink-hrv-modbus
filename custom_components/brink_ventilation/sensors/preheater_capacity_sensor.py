@@ -12,6 +12,7 @@ class PreheaterCapacitySensor(BrinkEntity, SensorEntity):
     """Preheater Capacity Sensor (register 4061)"""
 
     _attr_name = "Preheater Capacity"
+    _subsystem = "frost"
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:radiator"
@@ -23,4 +24,4 @@ class PreheaterCapacitySensor(BrinkEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return self.coordinator.preheater_capacity
+        return self.device.frost.preheater_capacity

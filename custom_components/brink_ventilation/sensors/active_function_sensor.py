@@ -26,6 +26,7 @@ class ActiveFunctionSensor(BrinkEntity, SensorEntity):
     """Active Function Sensor (register 4020)"""
 
     _attr_name = "Active Function"
+    _subsystem = "ventilation"
     _attr_native_unit_of_measurement = None
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_should_poll = False  # do not call update()
@@ -36,4 +37,4 @@ class ActiveFunctionSensor(BrinkEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return STATUS.get(self.coordinator.active_function, "Unknown")
+        return STATUS.get(self.device.ventilation.active_function, "Unknown")

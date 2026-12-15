@@ -144,9 +144,12 @@ class BrinkHraModbusConfigFlow(ConfigFlow, domain=DOMAIN):
             async with async_get_temporary_unit(
                 self.hass, create_modbus_params(data), DEVICE_ID
             ) as unit:
-                await Brink(unit).get_supply_fan_status()
+                report = await Brink(unit).async_update()
         except (HomeAssistantError, ModbusError):
             _LOGGER.debug("Cannot connect to the Brink HRV", exc_info=True)
+            return False
+        if not report.updated:
+            _LOGGER.debug("The Brink HRV answered no request: %s", report.failed)
             return False
         return True
 

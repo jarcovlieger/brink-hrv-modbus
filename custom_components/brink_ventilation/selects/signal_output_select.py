@@ -18,6 +18,7 @@ class BrinkSignalOutputSelect(BrinkEntity, SelectEntity):
 
     _attr_has_entity_name = True
     _attr_name = "Signal Output"
+    _subsystem = "settings"
     _attr_icon = "mdi:export"
     _attr_entity_category = EntityCategory.CONFIG
     _attr_should_poll = False  # do not call update()
@@ -29,7 +30,7 @@ class BrinkSignalOutputSelect(BrinkEntity, SelectEntity):
 
     @property
     def current_option(self):
-        value = self.coordinator.signal_output
+        value = self.device.settings.signal_output
         for name, option_value in OPTIONS.items():
             if option_value == value:
                 return name

@@ -12,6 +12,7 @@ class FrostHeaterPowerSensor(BrinkEntity, SensorEntity):
     """Frost Heater Power Sensor (register 4071)"""
 
     _attr_name = "Frost Heater Power"
+    _subsystem = "frost"
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:radiator"
@@ -23,4 +24,4 @@ class FrostHeaterPowerSensor(BrinkEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return self.coordinator.frost_heater_power
+        return self.device.frost.heater_power

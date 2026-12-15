@@ -10,6 +10,7 @@ class BrinkBypassBoostSwitch(BrinkEntity, SwitchEntity):
 
     _attr_has_entity_name = True
     _attr_name = "Bypass Boost"
+    _subsystem = "bypass_settings"
     _attr_icon = "mdi:fan-plus"
     _attr_should_poll = False  # do not call update()
 
@@ -19,7 +20,7 @@ class BrinkBypassBoostSwitch(BrinkEntity, SwitchEntity):
 
     @property
     def is_on(self):
-        return self.coordinator.bypass_boost == 1
+        return self.device.bypass_settings.boost == 1
 
     async def async_turn_on(self, **kwargs):
         """Turn bypass boost on (register 6104 = 1)."""

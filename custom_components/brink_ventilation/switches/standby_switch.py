@@ -13,6 +13,7 @@ class BrinkStandbySwitch(BrinkEntity, SwitchEntity):
 
     _attr_has_entity_name = True
     _attr_name = "Standby"
+    _subsystem = "control"
     _attr_icon = "mdi:power-standby"
     _attr_should_poll = False  # do not call update()
 
@@ -22,7 +23,7 @@ class BrinkStandbySwitch(BrinkEntity, SwitchEntity):
 
     @property
     def is_on(self):
-        return self.coordinator.standby_mode == STANDBY
+        return self.device.control.standby == STANDBY
 
     async def async_turn_on(self, **kwargs):
         """Enter standby (register 8003 = 1)."""

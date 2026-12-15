@@ -13,6 +13,7 @@ class ExhaustHumiditySensor(BrinkEntity, SensorEntity):
     """Exhaust Humidity Sensor"""
 
     _attr_name = "Exhaust Humidity"
+    _subsystem = "ventilation"
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_device_class = SensorDeviceClass.HUMIDITY
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -24,4 +25,4 @@ class ExhaustHumiditySensor(BrinkEntity, SensorEntity):
         
     @property
     def native_value(self):
-        return self.coordinator.exhaust_humidity
+        return self.device.ventilation.exhaust_humidity

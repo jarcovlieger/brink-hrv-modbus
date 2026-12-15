@@ -28,6 +28,7 @@ class FrostStatusSensor(BrinkEntity, SensorEntity):
     """Frost Status Sensor (register 4070)"""
 
     _attr_name = "Frost Status"
+    _subsystem = "frost"
     _attr_native_unit_of_measurement = None
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_should_poll = False  # do not call update()
@@ -38,4 +39,4 @@ class FrostStatusSensor(BrinkEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return STATUS.get(self.coordinator.frost_status, "Unknown")
+        return STATUS.get(self.device.frost.frost_status, "Unknown")

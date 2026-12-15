@@ -16,6 +16,7 @@ class SupplyFanStatusSensor(BrinkEntity, SensorEntity):
     """Supply Fan Status Sensor"""
 
     _attr_name = "Supply Fan Status"
+    _subsystem = "ventilation"
     _attr_native_unit_of_measurement = None
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_should_poll = False  # do not call update()
@@ -27,15 +28,15 @@ class SupplyFanStatusSensor(BrinkEntity, SensorEntity):
     @property
     def native_value(self):
         for name, position in STATUS.items():
-            if position == self.coordinator.supply_fan_status:
+            if position == self.device.ventilation.supply_fan_status:
                 return name
         return "Unknown"
     
     @property
     def icon(self):
-        if self.coordinator.supply_fan_status == 3:  # Idle
+        if self.device.ventilation.supply_fan_status == 3:  # Idle
             return "mdi:fan-off"
-        elif self.coordinator.supply_fan_status == 4:  # Running
+        elif self.device.ventilation.supply_fan_status == 4:  # Running
             return "mdi:fan"
         else:
             return "mdi:fan-alert"

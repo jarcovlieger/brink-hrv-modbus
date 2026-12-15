@@ -12,6 +12,7 @@ class BypassTemperatureFromDwellingNumber(BrinkEntity, NumberEntity):
 
     _attr_has_entity_name = True
     _attr_name = "Bypass Temperature From Dwelling"
+    _subsystem = "bypass_settings"
     _attr_icon = "mdi:home-thermometer"
     _attr_entity_category = EntityCategory.CONFIG
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
@@ -26,7 +27,7 @@ class BypassTemperatureFromDwellingNumber(BrinkEntity, NumberEntity):
 
     @property
     def native_value(self):
-        return self.coordinator.bypass_temperature_from_dwelling
+        return self.device.bypass_settings.temperature_from_dwelling
 
     async def async_set_native_value(self, value: float) -> None:
         """Write the new dwelling temperature threshold to the unit."""

@@ -25,6 +25,7 @@ class BrinkFan(BrinkEntity,FanEntity):
     """Brink Ventilation Entity"""
 
     _attr_name = "Ventilation"
+    _subsystem = "control"
     _attr_supported_features = (
         FanEntityFeature.SET_SPEED 
         | FanEntityFeature.PRESET_MODE 
@@ -77,11 +78,11 @@ class BrinkFan(BrinkEntity,FanEntity):
         
     @property
     def is_on(self):
-        return self.coordinator.fan_state > 0
+        return (self.device.control.switch_position or 0) > 0
 
     @property
     def percentage(self):
-        return {0: 0, 1: 33, 2: 66, 3: 100}.get(self.coordinator.fan_state, 0)
+        return {0: 0, 1: 33, 2: 66, 3: 100}.get(self.device.control.switch_position, 0)
     
     @property
     def speed_count(self) -> int:
@@ -96,7 +97,7 @@ class BrinkFan(BrinkEntity,FanEntity):
     @property
     def preset_mode(self):
         for name, position in PRESETS.items():
-            if position == self.coordinator.fan_state:
+            if position == self.device.control.switch_position:
                 return name
         return "holiday"
 

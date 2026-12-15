@@ -9,6 +9,7 @@ class FilterStatusBinarySensor(BrinkEntity, BinarySensorEntity):
     """Binary sensor for the filter status"""
     
     _attr_name = "Filter Status"
+    _subsystem = "filter"
     _attr_device_class =  BinarySensorDeviceClass.PROBLEM
     _attr_should_poll = False 
     
@@ -19,4 +20,4 @@ class FilterStatusBinarySensor(BrinkEntity, BinarySensorEntity):
     @property
     def is_on(self):
         """Return True if filter is dirty"""
-        return self.coordinator.filter_dirty
+        return self.device.filter.dirty

@@ -18,6 +18,7 @@ class CO2Sensor4StatusSensor(BrinkEntity, SensorEntity):
     """CO2 Sensor 4 Status Sensor"""
 
     _attr_name = "CO2 Sensor 4 Status"
+    _subsystem = "co2"
     _attr_native_unit_of_measurement = None
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_should_poll = False  # do not call update()
@@ -30,6 +31,6 @@ class CO2Sensor4StatusSensor(BrinkEntity, SensorEntity):
     @property
     def native_value(self):
         for name, position in STATUS.items():
-            if position == self.coordinator.CO2_sensor_4_status:
+            if position == self.device.co2.sensor_4_status:
                 return name
         return "Unknown"

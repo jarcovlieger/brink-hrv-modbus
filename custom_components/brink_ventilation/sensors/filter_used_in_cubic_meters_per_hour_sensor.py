@@ -13,6 +13,7 @@ class FilterUsedInCubicMetersPerHourSensor(BrinkEntity, SensorEntity):
     """Filter Used in Cubic Meters per Hour Sensor"""
 
     _attr_name = "Filter Used in m³/h"
+    _subsystem = "filter"
     _attr_icon = "mdi:air-filter"
     _attr_native_unit_of_measurement = UnitOfVolumeFlowRate.CUBIC_METERS_PER_HOUR
     _attr_device_class = SensorDeviceClass.VOLUME_FLOW_RATE
@@ -25,4 +26,4 @@ class FilterUsedInCubicMetersPerHourSensor(BrinkEntity, SensorEntity):
         
     @property
     def native_value(self):
-        return self.coordinator.filter_used_in_cubic_meters_per_hour
+        return self.device.filter.used_volume
