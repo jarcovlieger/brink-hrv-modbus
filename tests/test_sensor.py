@@ -32,8 +32,7 @@ async def test_flow_sensors_report_coordinator_values(hass):
     brink.get_exhaust_fan_flow = AsyncMock(return_value=85)
 
     with patch(
-        "custom_components.brink_ventilation.coordinator.Brink.initialize",
-        new=AsyncMock(return_value=brink),
+        "custom_components.brink_ventilation.Brink", return_value=brink
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -61,8 +60,7 @@ async def test_active_function_sensor_maps_known_value_to_name(hass):
     brink.get_active_function = AsyncMock(return_value=8)
 
     with patch(
-        "custom_components.brink_ventilation.coordinator.Brink.initialize",
-        new=AsyncMock(return_value=brink),
+        "custom_components.brink_ventilation.Brink", return_value=brink
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -81,8 +79,7 @@ async def test_active_function_sensor_falls_back_to_unknown(hass):
     brink.get_active_function = AsyncMock(return_value=99)
 
     with patch(
-        "custom_components.brink_ventilation.coordinator.Brink.initialize",
-        new=AsyncMock(return_value=brink),
+        "custom_components.brink_ventilation.Brink", return_value=brink
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()

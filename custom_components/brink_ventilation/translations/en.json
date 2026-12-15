@@ -1,16 +1,51 @@
 {
     "config": {
         "abort": {
-            "no_devices_found": "No devices found on the network",
-            "single_instance_allowed": "Already configured. Only a single configuration possible."
+            "already_configured": "Device is already configured"
         },
         "error": {
             "cannot_connect": "Failed to connect"
         },
         "step": {
-            "confirm": {
-                "description": "Do you want to start setup?"
+            "user": {
+                "title": "Connection type",
+                "description": "How is your Brink HRV connected to Home Assistant?",
+                "menu_options": {
+                    "tcp": "Modbus TCP",
+                    "serial": "Serial port (Modbus RTU)"
+                }
+            },
+            "tcp": {
+                "title": "Modbus TCP",
+                "data": {
+                    "host": "Host",
+                    "port": "Port"
+                },
+                "data_description": {
+                    "host": "The hostname or IP address of the Modbus TCP gateway connected to the HRV.",
+                    "port": "The Modbus TCP port to connect to."
+                }
+            },
+            "serial": {
+                "title": "Modbus RTU",
+                "description": "Use the serial settings configured on your HRV and RS485 adapter.",
+                "data": {
+                    "serial_port": "Serial port",
+                    "baudrate": "Baud rate",
+                    "bytesize": "Data bits",
+                    "parity": "Parity",
+                    "stopbits": "Stop bits"
+                },
+                "data_description": {
+                    "serial_port": "Select a local serial port or a port shared over the network by a serial proxy.",
+                    "baudrate": "Match the baud rate configured on the HRV."
+                }
             }
+        }
+    },
+    "exceptions": {
+        "write_failed": {
+            "message": "Failed to write to the Brink HRV: {error}"
         }
     }
 }

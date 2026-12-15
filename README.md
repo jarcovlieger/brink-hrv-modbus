@@ -3,21 +3,19 @@
 [![GitHub Release](https://img.shields.io/github/release/jarcovlieger/brink-hrv-modbus.svg?style=for-the-badge&color=blue)](https://github.com/jarcovlieger/brink-hrv-modbus/releases) 
 
 # Brink HRV Modbus Integration
-Home Assistant integration to connect your Brink HRV (Heat Recovery Ventilation) to Home Assistant via Modbus TCP.
+Home Assistant integration to connect your Brink HRV (Heat Recovery Ventilation) to Home Assistant via Modbus TCP or Modbus RTU (serial).
 
-<img width="1232" height="1870" alt="Brink_HRA_Entities" src="https://github.com/user-attachments/assets/a7581b0e-e18c-4be7-b3d0-43c064742095" />
+<img width="600" alt="Brink_HRA_Entities" src="https://github.com/user-attachments/assets/a7581b0e-e18c-4be7-b3d0-43c064742095" />
 
 
 ## Hardware Setup
-To connect your Brink HRV to Home Assistant via Modbus, a Modbus gateway device is needed. I'm using the [Waveshare RS485 to RJ45 Ethernet Module](https://www.waveshare.com/rs485-to-eth-b.htm?sku=23273) , but any arbitrary Modbus gatway should work.
-<img width="1446" height="326" alt="brink-modbus-hardware-setup" src="https://github.com/user-attachments/assets/c97c82cb-86f1-40b0-8bbb-cf66a5bbaeda" />
+The HRV speaks Modbus RTU over RS485. There are three ways to connect it to Home Assistant. Pick the one that fits your situation and follow its guide:
 
-1. Connect your Modbus Gateway to the same network as your Home Assistant instance
-2. Connect the <b>RS485A</b> and the <b>RS485B</b> terminals to the corresponding terminals of your HRV (Check chapter 1.1 of [this document](https://www.brinkclimatesystems.nl/documenten/modbus-uwa2-b-uwa2-e-installation-regulations-614882.pdf))
-3. Check the IP-address of your Modbus Gateway. (You can usually find this by logging into your router)
-4. In your web browser navigate to the IP address of your Modbus gateway and login (default there is no password, so just press 'login')
-5. Verify the required settings and submit them <img width="1918" height="1035" alt="afbeelding" src="https://github.com/user-attachments/assets/a2fb25c3-b146-483c-9349-e09ff10301e0" />
-6. Note down the <b>device IP address</b> and <b>device port</b>. You will need this information when configuring the Home Assistant integration.
+| Option | Connection type | When to use it |
+|---|---|---|
+| 1. [Modbus gateway](docs/hardware-modbus-gateway.md) | Modbus TCP | An RS485-to-Ethernet gateway next to the HRV, Home Assistant anywhere on your network |
+| 2. [USB to RS485 converter](docs/hardware-usb-rs485.md) | Modbus RTU (serial port) | A converter plugged straight into your Home Assistant machine, which is within cable reach of the HRV |
+| 3. [Home Assistant Connect AUX-2](docs/hardware-connect-aux-2.md) | Modbus RTU (serial port) | A USB to RS485 converter in a Connect AUX-2, which makes the port available to Home Assistant over the network |
 
 ## Installation
 To install the Brink HRV Modbus Integration, follow these steps:
@@ -37,13 +35,15 @@ To install the Brink HRV Modbus Integration, follow these steps:
 1. Navigate to <b>Settings -> Devices & Services</b>
 2. Click on <b>+ Add Integration</b>
 3. Search for <b>"Brink HRV Modbus"</b>
-4. Add in the <b>IP</b> of your modbus gateway and <b>port</b>
+4. Choose how your HRV is connected:
+   - <b>Modbus TCP</b>: for a [Modbus gateway](docs/hardware-modbus-gateway.md). Enter the <b>IP</b> of your Modbus gateway and its <b>port</b>.
+   - <b>Modbus RTU (serial port)</b>: for a [USB to RS485 converter](docs/hardware-usb-rs485.md) or a [Home Assistant Connect AUX-2](docs/hardware-connect-aux-2.md). Pick the <b>serial port</b> and enter the serial settings configured on your HRV (baud rate, data bits, parity, stop bits). The defaults are 19200 baud, 8 data bits, even parity, 1 stop bit.
 
 ## Removal
 1. Navigate to <b>Settings -> Devices & Services</b>
 2. Find the <b>Brink HRV Modbus</b> integration and select <b>Delete</b>
 
-This removes the config entry and all of its entities from Home Assistant. No steps are needed on the Modbus gateway or the HRV unit itself — removing the integration doesn't change any settings on the device.
+This removes the config entry and all of its entities from Home Assistant. No steps are needed on the Modbus gateway, the RS485 converter or the HRV unit itself — removing the integration doesn't change any settings on the device.
 
 ## Documentation
 [modbus-uwa2-b-uwa2-e-installation-regulations-614882.pdf](https://www.brinkclimatesystems.nl/documenten/modbus-uwa2-b-uwa2-e-installation-regulations-614882.pdf)

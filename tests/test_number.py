@@ -61,8 +61,7 @@ async def test_bypass_temperature_number_reports_value_and_bounds(
     setattr(brink, getter_name, AsyncMock(return_value=value))
 
     with patch(
-        "custom_components.brink_ventilation.coordinator.Brink.initialize",
-        new=AsyncMock(return_value=brink),
+        "custom_components.brink_ventilation.Brink", return_value=brink
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -89,8 +88,7 @@ async def test_bypass_temperature_number_writes_new_value(
     brink = _mock_brink()
 
     with patch(
-        "custom_components.brink_ventilation.coordinator.Brink.initialize",
-        new=AsyncMock(return_value=brink),
+        "custom_components.brink_ventilation.Brink", return_value=brink
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
