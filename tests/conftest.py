@@ -1,7 +1,7 @@
 """Fixtures for the Brink HRV Modbus integration tests."""
 
 from collections.abc import Generator
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, PropertyMock, patch
 
 import pytest
 from modbus_connection.mock import MockModbusConnection, MockModbusUnit
@@ -52,3 +52,14 @@ def mock_shared_modbus_connection(
 def brink_unit(modbus_connection: ReopenableMockModbusConnection) -> MockModbusUnit:
     """The in-memory Modbus unit of the HRV."""
     return modbus_connection.for_unit(DEVICE_ID)
+
+
+@pytest.fixture
+def entity_registry_enabled_by_default() -> Generator[None]:
+    """Set up entities that are disabled by default as enabled."""
+    with patch(
+        "homeassistant.helpers.entity.Entity.entity_registry_enabled_default",
+        return_value=True,
+        new_callable=PropertyMock,
+    ):
+        yield
