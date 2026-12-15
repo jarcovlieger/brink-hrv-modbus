@@ -12,7 +12,12 @@ from homeassistant.components.modbus.connection import (
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.selector import SerialPortSelector
-from modbus_connection import ModbusConnectionError, ModbusSerialParams, ModbusTcpParams
+from modbus_connection import (
+    IllegalDataAddressError,
+    ModbusConnectionError,
+    ModbusSerialParams,
+    ModbusTcpParams,
+)
 from modbus_connection.mock import MockModbusUnit
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -27,8 +32,11 @@ from custom_components.brink_ventilation.const import (
     CONF_STOPBITS,
     CONNECTION_SERIAL,
     CONNECTION_TCP,
+    DEVICE_ID,
     DOMAIN,
 )
+
+from .conftest import ReopenableMockModbusConnection
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -119,19 +127,34 @@ async def test_tcp_flow_creates_entry_on_successful_connection(
 
 
 @pytest.mark.parametrize(
-    ("connection_type", "user_input"),
+    ("connection_type", "user_input", "expected_data"),
     [
-        pytest.param(CONNECTION_TCP, USER_INPUT, id="tcp"),
-        pytest.param(CONNECTION_SERIAL, SERIAL_INPUT, id="serial"),
+        pytest.param(CONNECTION_TCP, USER_INPUT, TCP_DATA, id="tcp"),
+        pytest.param(CONNECTION_SERIAL, SERIAL_INPUT, SERIAL_DATA, id="serial"),
     ],
 )
-async def test_flow_shows_cannot_connect_when_hrv_does_not_answer(
+@pytest.mark.parametrize(
+    "error",
+    [
+        pytest.param(ModbusConnectionError("no answer"), id="dead_link"),
+        # The unit answers, but rejects every request: no sub-system is read.
+        pytest.param(IllegalDataAddressError(), id="no_sub_system_read"),
+    ],
+)
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_flow_recovers_after_hrv_did_not_answer(
     hass: HomeAssistant,
-    brink_unit: MockModbusUnit,
+    mock_shared_modbus_connection: MagicMock,
+    modbus_connection: ReopenableMockModbusConnection,
     connection_type: str,
     user_input: dict[str, Any],
+    expected_data: dict[str, Any],
+    error: Exception,
 ) -> None:
-    brink_unit.fail_requests(ModbusConnectionError("no answer"))
+    # Every attempt opens a new connection: the first one reaches a failing HRV.
+    failing_connection = ReopenableMockModbusConnection()
+    failing_connection.for_unit(DEVICE_ID).fail_requests(error)
+    mock_shared_modbus_connection.return_value = failing_connection
 
     result = await _start_flow(hass, connection_type)
     result = await hass.config_entries.flow.async_configure(
@@ -143,8 +166,19 @@ async def test_flow_shows_cannot_connect_when_hrv_does_not_answer(
     # The connection is released, so the user can try again or use the port.
     assert async_get_connection_info(hass) == []
 
+    # The HRV answers on the next attempt.
+    mock_shared_modbus_connection.return_value = modbus_connection
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input
+    )
+    await hass.async_block_till_done()
 
-async def test_serial_flow_shows_cannot_connect_when_port_in_use_with_other_settings(
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == expected_data
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_serial_flow_recovers_after_port_in_use_with_other_settings(
     hass: HomeAssistant,
 ) -> None:
     other_integration = MockConfigEntry(domain="other_modbus_device")
@@ -160,6 +194,15 @@ async def test_serial_flow_shows_cannot_connect_when_port_in_use_with_other_sett
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
+
+    # The user picks the port the HRV is actually on.
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**SERIAL_INPUT, CONF_SERIAL_PORT: "/dev/ttyUSB1"}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {**SERIAL_DATA, CONF_SERIAL_PORT: "/dev/ttyUSB1"}
 
 
 async def test_tcp_flow_aborts_on_duplicate_host_without_connecting(

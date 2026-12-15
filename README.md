@@ -18,18 +18,19 @@ The HRV speaks Modbus RTU over RS485. There are three ways to connect it to Home
 | 3. [Home Assistant Connect AUX-2](docs/hardware-connect-aux-2.md) | Modbus RTU (serial port) | A USB to RS485 converter in a Connect AUX-2, which makes the port available to Home Assistant over the network |
 
 ## Installation
-To install the Brink HRV Modbus Integration, follow these steps:
+This integration requires Home Assistant 2026.10.0 or newer. To install it, follow these steps:
 
 #### HACS installation
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jarcovlieger&repository=brink-hrv-modbus=integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jarcovlieger&repository=brink-hrv-modbus&category=integration)
 
 1. Go to the [HACS](https://hacs.xyz) panel
-2. Go to integrations 
-3. Search for 'Brink HRV Modbus'
-4. Click \'Download this repository with HACS'.
+2. Search for 'Brink HRV Modbus'
+3. Open it and click 'Download'
+4. Restart Home Assistant
 
 #### Manual installation
-1. Copy the ```brink_hrv_modbus``` folder into your ```custom_components``` folder
+1. Copy the `custom_components/brink_ventilation` folder of this repository into the `custom_components` folder of your Home Assistant configuration
+2. Restart Home Assistant
 
 ## Setup
 1. Navigate to <b>Settings -> Devices & Services</b>

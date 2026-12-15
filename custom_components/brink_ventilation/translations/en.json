@@ -38,7 +38,10 @@
                 },
                 "data_description": {
                     "serial_port": "Select a local serial port or a port shared over the network by a serial proxy.",
-                    "baudrate": "Match the baud rate configured on the HRV."
+                    "baudrate": "Match the baud rate configured on the HRV.",
+                    "bytesize": "Match the number of data bits configured on the HRV.",
+                    "parity": "Match the parity configured on the HRV.",
+                    "stopbits": "Match the number of stop bits configured on the HRV."
                 }
             }
         }
