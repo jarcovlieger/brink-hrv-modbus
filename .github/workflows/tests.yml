@@ -13,9 +13,9 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install dependencies
-        run: scripts/setup
+        run: bash scripts/setup
       - name: Run tests with coverage
-        run: scripts/test --cov=custom_components.brink_ventilation --cov-report=term-missing
+        run: bash scripts/test --cov=custom_components.brink_ventilation --cov-report=term-missing
       # Bronze quality scale rule config-flow-test-coverage: the config flow is fully covered.
       - name: Require full config flow coverage
         run: coverage report --include="custom_components/brink_ventilation/config_flow.py" --fail-under=100
