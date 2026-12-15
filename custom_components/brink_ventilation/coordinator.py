@@ -50,9 +50,17 @@ class BrinkHrvModbusCoordinator(DataUpdateCoordinator[UpdateReport]):
                 "every sub-system failed", errors
             )
 
-        # Log a sub-system once when it starts failing, not on every poll.
-        for name in report.failed.keys() - self._failed:
-            _LOGGER.warning("Failed to fetch %s: %s", name, report.failed[name])
+        # Log a sub-system once when its entities become unavailable and once
+        # when they are back, not on every poll. A unit that is unreachable as a
+        # whole is logged by the DataUpdateCoordinator itself.
+        for name in sorted(report.failed.keys() - self._failed):
+            _LOGGER.info(
+                "Failed to fetch %s, its entities are unavailable: %s",
+                name,
+                report.failed[name],
+            )
+        for name in sorted(self._failed - report.failed.keys()):
+            _LOGGER.info("Fetching %s recovered, its entities are available", name)
         self._failed = frozenset(report.failed)
         return report
 
