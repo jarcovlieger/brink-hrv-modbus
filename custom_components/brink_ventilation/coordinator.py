@@ -109,6 +109,10 @@ class BrinkHrvModbusCoordinator(DataUpdateCoordinator[UpdateReport]):
     async def reset_filter_warning(self) -> None:
         await self._async_write(self.device.async_reset_filter_warning())
 
+    async def reset_appliance(self) -> None:
+        """Reset the unit (register 8011)."""
+        await self._async_write(self.device.async_reset_appliance())
+
     async def set_filter_warning_days(self, days: int) -> None:
         await self._async_write(self.device.settings.write("filter_warning_days", days))
         await self.async_request_refresh()
