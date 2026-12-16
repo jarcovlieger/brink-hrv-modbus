@@ -19,3 +19,21 @@ jobs:
       # Bronze quality scale rule config-flow-test-coverage: the config flow is fully covered.
       - name: Require full config flow coverage
         run: coverage report --include="custom_components/brink_ventilation/config_flow.py" --fail-under=100
+      # Silver quality scale rule test-coverage: above 95% for every module.
+      - name: Require 95% coverage for every module
+        run: |
+          coverage json -o coverage.json
+          python3 - <<'PY'
+          import json
+          import sys
+
+          files = json.load(open("coverage.json"))["files"]
+          low = {
+              path: summary["percent_covered"]
+              for path, data in files.items()
+              if (summary := data["summary"])["percent_covered"] < 95
+          }
+          for path, percent in sorted(low.items()):
+              print(f"::error file={path}::{path} is covered {percent:.1f}%, below 95%")
+          sys.exit(1 if low else 0)
+          PY
