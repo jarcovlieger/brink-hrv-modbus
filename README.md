@@ -3,7 +3,9 @@
 [![GitHub Release](https://img.shields.io/github/release/jarcovlieger/brink-hrv-modbus.svg?style=for-the-badge&color=blue)](https://github.com/jarcovlieger/brink-hrv-modbus/releases) 
 
 # Brink HRV Modbus Integration
-Home Assistant integration to connect your Brink HRV (Heat Recovery Ventilation) to Home Assistant via Modbus TCP or Modbus RTU (serial).
+Home Assistant integration to connect your Brink HRV (Heat Recovery Ventilation, in Dutch: WTW / warmteterugwinning) to Home Assistant via Modbus TCP or Modbus RTU (serial). Everything runs locally: no cloud account and no Brink Home gateway needed.
+
+🇳🇱 *Brink WTW koppelen aan Home Assistant? Deze integratie leest en bedient je Brink WTW lokaal via Modbus, met een Modbus-gateway, een USB-RS485-converter of een Home Assistant Connect AUX-2.*
 
 <img width="600" alt="Brink_HRA_Entities" src="https://github.com/user-attachments/assets/a7581b0e-e18c-4be7-b3d0-43c064742095" />
 
@@ -78,3 +80,5 @@ Want to work on this integration? See [DEVELOPMENT.md](DEVELOPMENT.md) for the d
 
 ## Tested devices
 - Brink Flair 300
+
+Is the integration working (or not working) with another Brink model? Please [open an issue](https://github.com/jarcovlieger/brink-hrv-modbus/issues) with the model name, so it can be added to this list.
