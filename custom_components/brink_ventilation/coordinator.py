@@ -36,6 +36,40 @@ class BrinkHrvModbusCoordinator(DataUpdateCoordinator[UpdateReport]):
         )
         self.device = device
         self.last_fan_position = 1
+        # The fan position Home Assistant holds the unit at: the last one it
+        # wrote, or read back while the unit was in switch control mode.
+        self._held_position: int | None = None
+
+    async def _async_restore_switch_control(self, report: UpdateReport) -> None:
+        """Write the held fan position again once the unit has dropped it.
+
+        The unit clears its Modbus control registers (8000-8011) when it loses
+        power, and then follows its wall switch. The integration only ever
+        sets switch control mode (8000 = 1), so reading 0 there while holding
+        a position means the unit has forgotten it.
+        """
+        if "control" not in report.updated:
+            return
+        control = self.device.control
+        if control.mode == 1:
+            self._held_position = control.switch_position
+            return
+        if control.mode != 0 or self._held_position is None:
+            return
+
+        position = self._held_position
+        _LOGGER.info(
+            "The HRV left Modbus switch control, e.g. after a power loss; "
+            "setting the fan position back to %s",
+            position,
+        )
+        try:
+            await self.device.async_set_switch_position(position)
+        except ModbusError as err:
+            _LOGGER.warning("Failed to set the fan position back: %s", err)
+            return
+        control.assume("mode", 1)
+        control.assume("switch_position", position)
 
     async def _async_update_data(self) -> UpdateReport:
         try:
@@ -62,6 +96,7 @@ class BrinkHrvModbusCoordinator(DataUpdateCoordinator[UpdateReport]):
         for name in sorted(self._failed - report.failed.keys()):
             _LOGGER.info("Fetching %s recovered, its entities are available", name)
         self._failed = frozenset(report.failed)
+        await self._async_restore_switch_control(report)
         return report
 
     async def _async_write(self, write: Awaitable[None]) -> None:
@@ -82,6 +117,7 @@ class BrinkHrvModbusCoordinator(DataUpdateCoordinator[UpdateReport]):
     async def set_switch_position(self, position: int) -> None:
         await self._async_write(self.device.async_set_switch_position(position))
 
+        self._held_position = position
         if position > 0:
             self.last_fan_position = position
 

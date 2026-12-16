@@ -222,3 +222,93 @@ async def test_set_switch_position_remembers_last_position(
     assert brink_unit.holding[8000] == 1
     assert brink_unit.holding[8001] == 0
     assert coordinator.last_fan_position == 3
+
+
+def _record_writes(brink_unit: MockModbusUnit) -> list[tuple[int, list[int]]]:
+    writes: list[tuple[int, list[int]]] = []
+    brink_unit.on_write(lambda event: writes.append((event.address, event.values)))
+    return writes
+
+
+async def test_position_read_in_switch_mode_is_restored_after_power_loss(
+    coordinator: BrinkHrvModbusCoordinator,
+    brink_unit: MockModbusUnit,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    brink_unit.holding[8000] = [1, 2]
+    await _first_refresh(coordinator)
+    writes = _record_writes(brink_unit)
+
+    brink_unit.holding[8000] = [0, 0]  # the unit lost power
+    with caplog.at_level(logging.INFO):
+        await _first_refresh(coordinator)
+
+    assert writes == [(8000, [1]), (8001, [2])]
+    assert coordinator.device.control.mode == 1
+    assert coordinator.device.control.switch_position == 2
+    assert "setting the fan position back to 2" in caplog.text
+
+
+async def test_written_position_is_restored_after_power_loss(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    await _first_refresh(coordinator)
+    await coordinator.set_switch_position(3)
+    writes = _record_writes(brink_unit)
+
+    brink_unit.holding[8000] = [0, 0]
+    await _first_refresh(coordinator)
+
+    assert writes == [(8000, [1]), (8001, [3])]
+
+
+async def test_holiday_position_is_restored_too(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    await coordinator.set_switch_position(0)
+    writes = _record_writes(brink_unit)
+
+    brink_unit.holding[8000] = [0, 2]
+    await _first_refresh(coordinator)
+
+    assert writes == [(8000, [1]), (8001, [0])]
+
+
+async def test_nothing_is_restored_without_a_held_position(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    writes = _record_writes(brink_unit)
+
+    await _first_refresh(coordinator)
+    await _first_refresh(coordinator)
+
+    assert writes == []
+
+
+async def test_nothing_is_restored_while_control_fails_to_read(
+    coordinator: BrinkHrvModbusCoordinator, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.holding[8000] = [1, 2]
+    await _first_refresh(coordinator)
+    writes = _record_writes(brink_unit)
+
+    brink_unit.fail_read(8000, IllegalDataAddressError())
+    await _first_refresh(coordinator)
+
+    assert writes == []
+
+
+async def test_failed_restore_is_logged_and_the_poll_succeeds(
+    coordinator: BrinkHrvModbusCoordinator,
+    brink_unit: MockModbusUnit,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    brink_unit.holding[8000] = [1, 2]
+    await _first_refresh(coordinator)
+    brink_unit.holding[8000] = [0, 0]
+    brink_unit.fail_write(8000, ModbusConnectionError("no response"))
+
+    await _first_refresh(coordinator)
+
+    assert "Failed to set the fan position back" in caplog.text
+    assert coordinator.device.control.mode == 0
