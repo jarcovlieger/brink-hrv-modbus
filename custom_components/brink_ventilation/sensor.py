@@ -36,6 +36,10 @@ from .sensors.supply_pressure_sensor import SupplyPressureSensor
 from .sensors.exhaust_pressure_sensor import ExhaustPressureSensor
 from .sensors.supply_fan_speed_sensor import SupplyFanSpeedSensor
 from .sensors.exhaust_fan_speed_sensor import ExhaustFanSpeedSensor
+from .sensors.supply_mass_flow_sensor import SupplyMassFlowSensor
+from .sensors.exhaust_mass_flow_sensor import ExhaustMassFlowSensor
+from .sensors.supply_anemometer_speed_sensor import SupplyAnemometerSpeedSensor
+from .sensors.exhaust_anemometer_speed_sensor import ExhaustAnemometerSpeedSensor
 
 # Entities read from the coordinator; it polls the unit, so no limit is needed.
 PARALLEL_UPDATES = 0
@@ -77,5 +81,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
         ExhaustPressureSensor(coordinator, entry.entry_id),
         SupplyFanSpeedSensor(coordinator, entry.entry_id),
         ExhaustFanSpeedSensor(coordinator, entry.entry_id),
+        SupplyMassFlowSensor(coordinator, entry.entry_id),
+        ExhaustMassFlowSensor(coordinator, entry.entry_id),
+        SupplyAnemometerSpeedSensor(coordinator, entry.entry_id),
+        ExhaustAnemometerSpeedSensor(coordinator, entry.entry_id),
         ])
 

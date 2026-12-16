@@ -31,10 +31,10 @@ async def test_update_reads_contiguous_registers_in_one_request(
         ReadEvent("input", 4020, 1),
         ReadEvent("input", 4023, 2),
         ReadEvent("input", 4030, 3),
-        ReadEvent("input", 4034, 1),
+        ReadEvent("input", 4033, 3),
         ReadEvent("input", 4036, 2),
         ReadEvent("input", 4040, 3),
-        ReadEvent("input", 4044, 1),
+        ReadEvent("input", 4043, 3),
         ReadEvent("input", 4046, 2),
         ReadEvent("input", 4050, 1),
         ReadEvent("input", 4060, 2),
@@ -88,6 +88,20 @@ async def test_fan_speeds(brink_unit: MockModbusUnit) -> None:
 
     assert device.fans.supply_fan_speed == 1450
     assert device.fans.exhaust_fan_speed == 1380
+
+
+async def test_fan_mass_flows_and_anemometers(brink_unit: MockModbusUnit) -> None:
+    brink_unit.input[4033] = [120, 1450, 800]
+    brink_unit.input[4043] = [110, 1380, 750]
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    fans = device.fans
+    assert fans.supply_mass_flow == 120
+    assert fans.supply_anemometer_speed == 800
+    assert fans.exhaust_mass_flow == 110
+    assert fans.exhaust_anemometer_speed == 750
 
 
 async def test_temperature_below_zero(brink_unit: MockModbusUnit) -> None:
