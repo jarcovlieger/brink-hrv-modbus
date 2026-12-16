@@ -29,7 +29,7 @@ async def test_update_reads_contiguous_registers_in_one_request(
         ReadEvent("holding", 8000, 2),
         ReadEvent("holding", 8003, 1),
         ReadEvent("input", 4020, 1),
-        ReadEvent("input", 4023, 2),
+        ReadEvent("input", 4021, 4),
         ReadEvent("input", 4030, 3),
         ReadEvent("input", 4033, 3),
         ReadEvent("input", 4036, 2),
@@ -77,6 +77,16 @@ async def test_fan_pressures(brink_unit: MockModbusUnit) -> None:
 
     assert device.fans.supply_pressure == 123.4
     assert device.fans.exhaust_pressure == 98.7
+
+
+async def test_fan_control_type_and_ventilation_mode(brink_unit: MockModbusUnit) -> None:
+    brink_unit.input[4021] = [1, 4]
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    assert device.fans.control_type == 1
+    assert device.fans.ventilation_mode == 4
 
 
 async def test_fan_speeds(brink_unit: MockModbusUnit) -> None:

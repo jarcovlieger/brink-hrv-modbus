@@ -85,15 +85,21 @@ class Ventilation(BrinkComponent):
 
 
 class Fans(BrinkComponent):
-    """Pressure, mass flow and speeds of the fans (4023-4024, 4033-4035, 4043-4045).
+    """How the fans run: mode, pressure, mass flow and speeds.
 
-    A sub-system of its own rather than part of ``Ventilation``: a unit that
-    refuses these registers then only loses these diagnostic values.
+    Registers 4021-4024, 4033-4035 and 4043-4045. A sub-system of its own
+    rather than part of ``Ventilation``: a unit that refuses these registers
+    then only loses these values, not the flows and temperatures.
     """
 
     register_space = "input"
-    register_ranges = ((4023, 4024), (4033, 4035), (4043, 4045))
+    register_ranges = ((4021, 4024), (4033, 4035), (4043, 4045))
 
+    control_type = integer(4021, signed=False)
+    """0 = initializing, 1 = constant flow, 2 = constant PWM, 3 = off,
+    4 = error, 5 = mass balance, 6 = standby."""
+    ventilation_mode = integer(4022, signed=False)
+    """0 = holiday, 1 = low, 2 = normal, 3 = high, 4 = auto."""
     supply_pressure = gauge(4023, 0.1, unit="Pa")
     exhaust_pressure = gauge(4024, 0.1, unit="Pa")
     supply_mass_flow = integer(4033, signed=False, unit="kg/h")
