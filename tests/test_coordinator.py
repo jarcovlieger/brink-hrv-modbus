@@ -41,22 +41,31 @@ async def test_failing_sub_system_is_reported_and_logged_once(
     brink_unit: MockModbusUnit,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    caplog.set_level(logging.INFO)
     brink_unit.fail_read(4200, IllegalDataAddressError(), register_type="input")
 
-    with caplog.at_level(logging.WARNING):
-        first = await coordinator._async_update_data()
-        second = await coordinator._async_update_data()
+    first = await coordinator._async_update_data()
+    second = await coordinator._async_update_data()
 
     assert set(first.failed) == set(second.failed) == {"co2"}
     assert "co2" not in second.updated
-    assert caplog.text.count("Failed to fetch co2") == 1
+    # Logged once, at info level (Silver rule log-when-unavailable).
+    records = [r for r in caplog.records if "Failed to fetch co2" in r.message]
+    assert len(records) == 1
+    assert records[0].levelno == logging.INFO
+    assert "unavailable" in records[0].message
 
-    # It is logged again when it fails again after recovering.
+    # Its recovery is logged once too.
     brink_unit.fail_read(4200, None, register_type="input")
     assert (await coordinator._async_update_data()).failed == {}
+    await coordinator._async_update_data()
+    recovered = [r for r in caplog.records if "Fetching co2 recovered" in r.message]
+    assert len(recovered) == 1
+    assert recovered[0].levelno == logging.INFO
+
+    # It is logged again when it fails again after recovering.
     brink_unit.fail_read(4200, IllegalDataAddressError(), register_type="input")
-    with caplog.at_level(logging.WARNING):
-        await coordinator._async_update_data()
+    await coordinator._async_update_data()
     assert caplog.text.count("Failed to fetch co2") == 2
 
 
