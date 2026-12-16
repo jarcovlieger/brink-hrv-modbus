@@ -43,6 +43,7 @@ from .sensors.exhaust_anemometer_speed_sensor import ExhaustAnemometerSpeedSenso
 from .sensors.ventilation_mode_sensor import VentilationModeSensor
 from .sensors.fan_control_type_sensor import FanControlTypeSensor
 from .sensors.total_flow_sensor import TotalFlowSensor
+from .sensors.bypass_position_sensor import BypassPositionSensor
 
 # Entities read from the coordinator; it polls the unit, so no limit is needed.
 PARALLEL_UPDATES = 0
@@ -91,5 +92,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
         VentilationModeSensor(coordinator, entry.entry_id),
         FanControlTypeSensor(coordinator, entry.entry_id),
         TotalFlowSensor(coordinator, entry.entry_id),
+        BypassPositionSensor(coordinator, entry.entry_id),
         ])
 

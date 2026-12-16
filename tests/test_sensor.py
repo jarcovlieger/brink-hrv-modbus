@@ -185,6 +185,19 @@ async def test_control_type_and_ventilation_mode_sensors(
         assert state.attributes[ATTR_DEVICE_CLASS] == "enum"
 
 
+async def test_bypass_position_sensor_reports_steps(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.input[4050] = [1, 120]
+
+    await async_setup_integration(hass)
+
+    state = hass.states.get("sensor.brink_hrv_modbus_bypass_position")
+    assert state is not None
+    assert state.state == "120"
+    assert state.attributes[ATTR_STATE_CLASS] == SensorStateClass.MEASUREMENT
+
+
 async def test_counters_report_device_values(
     hass: HomeAssistant, brink_unit: MockModbusUnit
 ) -> None:

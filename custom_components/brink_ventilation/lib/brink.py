@@ -111,13 +111,15 @@ class Fans(BrinkComponent):
 
 
 class Bypass(BrinkComponent):
-    """Bypass valve state (4050)."""
+    """Bypass valve state and position (4050-4051)."""
 
     register_space = "input"
-    register_ranges = ((4050, 4050),)
+    register_ranges = ((4050, 4051),)
 
     status = integer(4050, signed=False)
     """0 = initialize, 1 = open, 2 = close, 3 = open, 4 = closed."""
+    position = integer(4051, signed=False)
+    """Steps of the valve motor from its zero point."""
 
 
 class Frost(BrinkComponent):
