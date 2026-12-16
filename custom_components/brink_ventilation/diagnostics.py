@@ -35,7 +35,17 @@ async def async_get_config_entry_diagnostics(
         for space, values in raw.items():
             registers.setdefault(space, {}).update(values)
 
+    # The serial number is left out: a diagnostics file gets shared in issues.
+    identity = device.identity
     return {
+        "identity": None
+        if identity is None
+        else {
+            "software_version": identity.software_version,
+            "hardware_version": identity.hardware_version,
+            "appliance_type": identity.appliance_type,
+            "dipswitch": identity.dipswitch,
+        },
         "updated": sorted(report.updated),
         "failed": {name: str(err) for name, err in sorted(report.failed.items())},
         "registers": {

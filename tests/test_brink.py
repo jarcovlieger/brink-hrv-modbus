@@ -28,6 +28,8 @@ async def test_update_reads_contiguous_registers_in_one_request(
         ReadEvent("holding", 6170, 1),
         ReadEvent("holding", 8000, 2),
         ReadEvent("holding", 8003, 1),
+        ReadEvent("input", 4000, 6),
+        ReadEvent("input", 4010, 3),
         ReadEvent("input", 4020, 1),
         ReadEvent("input", 4021, 4),
         ReadEvent("input", 4030, 3),
@@ -353,3 +355,63 @@ async def test_read_raw_returns_register_values(brink_unit: MockModbusUnit) -> N
     assert raw["input"][4036] == 215
     assert raw["holding"][6120] == 90
     assert 8010 not in raw["holding"]
+
+
+async def test_identity_is_decoded(brink_unit: MockModbusUnit) -> None:
+    brink_unit.input[4000] = [0x5301, 0x0103, 1, 0x0101, 42, 5]
+    brink_unit.input[4010] = [0x1234, 0x5678, 0x9012]
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    identity = device.identity
+    assert identity.software_version == "S1.01.03.0001"
+    assert identity.hardware_version == "1.1"
+    assert identity.serial_number == "123456789012"
+    assert identity.appliance_type == 42
+    assert identity.dipswitch == 5
+
+
+async def test_identity_is_read_once(brink_unit: MockModbusUnit) -> None:
+    device = Brink(brink_unit)
+
+    await device.async_update()
+    await device.async_update()
+
+    assert [e.address for e in brink_unit.read_events].count(4000) == 1
+
+
+async def test_identity_unknown_when_registers_are_blank(
+    brink_unit: MockModbusUnit,
+) -> None:
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    identity = device.identity
+    assert identity.software_version is None
+    assert identity.hardware_version is None
+    assert identity.serial_number is None
+
+
+async def test_serial_number_unknown_when_not_bcd(brink_unit: MockModbusUnit) -> None:
+    brink_unit.input[4010] = [0x12AB, 0x5678, 0x9012]
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    assert device.identity.serial_number is None
+
+
+async def test_refused_identity_does_not_stop_the_poll(
+    brink_unit: MockModbusUnit,
+) -> None:
+    brink_unit.input[4036] = 215
+    brink_unit.fail_read(4000, IllegalDataAddressError(), register_type="input")
+    device = Brink(brink_unit)
+
+    report = await device.async_update()
+
+    assert device.identity is None
+    assert report.updated == set(Brink.ALL)
+    assert device.ventilation.supply_temperature == 21.5

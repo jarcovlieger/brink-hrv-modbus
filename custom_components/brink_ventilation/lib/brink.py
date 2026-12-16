@@ -22,6 +22,8 @@ from modbus_connection.model import (
     UpdateReport,
     gauge,
     integer,
+    raw_register,
+    read_optional,
     uint32,
 )
 
@@ -51,6 +53,74 @@ class BrinkComponent(Component):
         if field not in self.declared_fields:
             raise AttributeError(f"unknown field {field!r}")
         self._values[field] = value
+
+
+# -- identity (input registers, FC04, read once) -------------------------------
+
+
+def _bcd(word: int) -> str | None:
+    """Return the 4 decimal digits of a BCD word, ``None`` if it is not BCD."""
+    digits = f"{word:04x}"
+    return digits if digits.isdigit() else None
+
+
+class Identity(BrinkComponent):
+    """Versions and serial number of the base module UWA2-B (4000-4005, 4010-4012).
+
+    These never change while the unit runs, so they are read once at setup.
+    """
+
+    register_space = "input"
+    register_ranges = ((4000, 4005), (4010, 4012))
+
+    software_type_major = raw_register(4000)
+    """High byte: the type as an ASCII letter (``S``); low byte: major."""
+    software_minor_fix = raw_register(4001)
+    """High byte: minor; low byte: fix."""
+    software_build = integer(4002, signed=False)
+    hardware_major_minor = raw_register(4003)
+    """High byte: major; low byte: minor."""
+    appliance_type = integer(4004, signed=False)
+    """An internal number for the kind of unit, with no documented meaning."""
+    dipswitch = integer(4005, signed=False)
+    serial_1 = raw_register(4010)
+    """Serial number digits 1-4, in BCD."""
+    serial_2 = raw_register(4011)
+    serial_3 = raw_register(4012)
+
+    @property
+    def software_version(self) -> str | None:
+        """The firmware version, e.g. ``S1.01.03.0001``; ``None`` if unknown."""
+        type_major, minor_fix = self.software_type_major, self.software_minor_fix
+        build = self.software_build
+        if type_major is None or minor_fix is None or build is None:
+            return None
+        software_type = chr(type_major >> 8)
+        if not software_type.isalpha():
+            return None
+        return (
+            f"{software_type}{type_major & 0xFF}"
+            f".{minor_fix >> 8:02d}.{minor_fix & 0xFF:02d}.{build:04d}"
+        )
+
+    @property
+    def hardware_version(self) -> str | None:
+        """The board version, e.g. ``1.1``; ``None`` if unknown."""
+        major_minor = self.hardware_major_minor
+        if not major_minor:
+            return None
+        return f"{major_minor >> 8}.{major_minor & 0xFF}"
+
+    @property
+    def serial_number(self) -> str | None:
+        """The 12-digit serial number; ``None`` if unknown."""
+        words = (self.serial_1, self.serial_2, self.serial_3)
+        if None in words or not any(words):
+            return None
+        digits = [_bcd(word) for word in words]
+        if None in digits:
+            return None
+        return "".join(digits)
 
 
 # -- readings (input registers, FC04) ------------------------------------------
@@ -272,8 +342,12 @@ class Brink(Device):
     SETTINGS = ("bypass_settings", "settings", "control")
     ALL = (*READINGS, *SETTINGS)
 
+    identity: Identity | None
+    """Versions and serial number, read once; ``None`` if the unit refuses them."""
+
     def __init__(self, unit: ModbusUnit) -> None:
         super().__init__(unit)
+        self.identity = Identity(unit)
         self.ventilation = Ventilation(unit)
         self.fans = Fans(unit)
         self.bypass = Bypass(unit)
@@ -285,6 +359,10 @@ class Brink(Device):
         self.bypass_settings = BypassSettings(unit)
         self.settings = Settings(unit)
         self.control = Control(unit)
+
+    async def _async_setup(self) -> None:
+        """Read the identity once, before the first poll."""
+        self.identity = await read_optional(Identity(self.modbus_unit))
 
     async def async_update(self) -> UpdateReport:
         """Read every sub-system."""
