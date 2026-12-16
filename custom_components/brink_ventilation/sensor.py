@@ -45,6 +45,9 @@ from .sensors.fan_control_type_sensor import FanControlTypeSensor
 from .sensors.total_flow_sensor import TotalFlowSensor
 from .sensors.bypass_position_sensor import BypassPositionSensor
 from .sensors.flow_switch_position_sensor import FlowSwitchPositionSensor
+from .sensors.ntc1_temperature_sensor import Ntc1TemperatureSensor
+from .sensors.ntc2_temperature_sensor import Ntc2TemperatureSensor
+from .sensors.rht_humidity_sensor import RhtHumiditySensor
 
 # Entities read from the coordinator; it polls the unit, so no limit is needed.
 PARALLEL_UPDATES = 0
@@ -95,5 +98,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
         TotalFlowSensor(coordinator, entry.entry_id),
         BypassPositionSensor(coordinator, entry.entry_id),
         FlowSwitchPositionSensor(coordinator, entry.entry_id),
+        Ntc1TemperatureSensor(coordinator, entry.entry_id),
+        Ntc2TemperatureSensor(coordinator, entry.entry_id),
+        RhtHumiditySensor(coordinator, entry.entry_id),
         ])
 

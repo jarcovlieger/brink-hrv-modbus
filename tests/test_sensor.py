@@ -219,6 +219,37 @@ async def test_flow_switch_position_sensor(
     assert state.attributes[ATTR_DEVICE_CLASS] == "enum"
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_ntc_and_rht_sensors_report_device_values(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.input[4081] = [0x10000 - 35, 182, 48]
+
+    await async_setup_integration(hass)
+
+    for entity_id, expected_state, unit in (
+        ("sensor.brink_hrv_modbus_ntc1_temperature", "-3.5", "°C"),
+        ("sensor.brink_hrv_modbus_ntc2_temperature", "18.2", "°C"),
+        ("sensor.brink_hrv_modbus_rht_humidity", "48", "%"),
+    ):
+        state = hass.states.get(entity_id)
+        assert state is not None, f"{entity_id} was not set up"
+        assert state.state == expected_state
+        assert state.attributes[ATTR_UNIT_OF_MEASUREMENT] == unit
+
+
+async def test_ntc_and_rht_sensors_are_disabled_by_default(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    await async_setup_integration(hass)
+    entity_registry = er.async_get(hass)
+
+    for name in ("ntc1_temperature", "ntc2_temperature", "rht_humidity"):
+        entry = entity_registry.async_get(f"sensor.brink_hrv_modbus_{name}")
+        assert entry is not None, f"{name} is not registered"
+        assert entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+
 async def test_counters_report_device_values(
     hass: HomeAssistant, brink_unit: MockModbusUnit
 ) -> None:
