@@ -40,6 +40,7 @@ async def test_update_reads_contiguous_registers_in_one_request(
         ReadEvent("input", 4060, 2),
         ReadEvent("input", 4070, 3),
         ReadEvent("input", 4080, 4),
+        ReadEvent("input", 4090, 1),
         ReadEvent("input", 4100, 1),
         ReadEvent("input", 4113, 5),
         ReadEvent("input", 4118, 2),
@@ -164,6 +165,15 @@ async def test_ntc_and_rht_values(brink_unit: MockModbusUnit) -> None:
     assert device.peripherals.ntc1_temperature == -3.5
     assert device.peripherals.ntc2_temperature == 18.2
     assert device.peripherals.rht_humidity == 48
+
+
+async def test_signal_output_state(brink_unit: MockModbusUnit) -> None:
+    brink_unit.input[4090] = 1
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    assert device.peripherals.signal_output == 1
 
 
 async def test_filter_counters_combine_two_registers(brink_unit: MockModbusUnit) -> None:

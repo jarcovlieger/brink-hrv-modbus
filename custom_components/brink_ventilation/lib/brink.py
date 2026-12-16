@@ -139,10 +139,10 @@ class Frost(BrinkComponent):
 
 
 class Peripherals(BrinkComponent):
-    """What is wired to the unit: the switch and extra sensors (4080-4083)."""
+    """What is wired to the unit: switch, sensors, signal output (4080-4083, 4090)."""
 
     register_space = "input"
-    register_ranges = ((4080, 4083),)
+    register_ranges = ((4080, 4083), (4090, 4090))
 
     switch_position = integer(4080, signed=False)
     """0 = holiday, 1 = low, 2 = normal, 3 = high, 255 = invalid (more than
@@ -152,6 +152,8 @@ class Peripherals(BrinkComponent):
     rht_humidity = integer(4083, signed=False, unit="%")
     """Whole percent, like the fans' humidity (4037, 4047); the
     documentation says tenths for all three."""
+    signal_output = integer(4090, signed=False)
+    """0 = 0 V, 1 = 24 V."""
 
 
 class Filter(BrinkComponent):
