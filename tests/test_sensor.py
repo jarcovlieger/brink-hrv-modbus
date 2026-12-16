@@ -157,6 +157,34 @@ async def test_mass_flow_and_anemometer_sensors_are_disabled_by_default(
         assert entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
 
 
+@pytest.mark.parametrize(
+    ("raw", "control_type", "mode"),
+    [
+        pytest.param([1, 2], "Constant Flow", "Normal", id="known"),
+        pytest.param([99, 99], "Unknown", "Unknown", id="unknown"),
+    ],
+)
+async def test_control_type_and_ventilation_mode_sensors(
+    hass: HomeAssistant,
+    brink_unit: MockModbusUnit,
+    raw: list[int],
+    control_type: str,
+    mode: str,
+) -> None:
+    brink_unit.input[4021] = raw
+
+    await async_setup_integration(hass)
+
+    for entity_id, expected_state in (
+        ("sensor.brink_hrv_modbus_fan_control_type", control_type),
+        ("sensor.brink_hrv_modbus_ventilation_mode", mode),
+    ):
+        state = hass.states.get(entity_id)
+        assert state is not None, f"{entity_id} was not set up"
+        assert state.state == expected_state
+        assert state.attributes[ATTR_DEVICE_CLASS] == "enum"
+
+
 async def test_counters_report_device_values(
     hass: HomeAssistant, brink_unit: MockModbusUnit
 ) -> None:
