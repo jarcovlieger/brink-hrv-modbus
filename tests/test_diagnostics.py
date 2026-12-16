@@ -27,6 +27,7 @@ async def test_diagnostics_return_registers_and_poll_outcome(
             "fans",
             "bypass",
             "frost",
+            "peripherals",
             "filter",
             "totals",
             "bypass_settings",

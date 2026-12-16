@@ -198,6 +198,27 @@ async def test_bypass_position_sensor_reports_steps(
     assert state.attributes[ATTR_STATE_CLASS] == SensorStateClass.MEASUREMENT
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        pytest.param(3, "High", id="high"),
+        pytest.param(255, "Invalid", id="invalid"),
+        pytest.param(7, "Unknown", id="unknown"),
+    ],
+)
+async def test_flow_switch_position_sensor(
+    hass: HomeAssistant, brink_unit: MockModbusUnit, raw: int, expected: str
+) -> None:
+    brink_unit.input[4080] = raw
+
+    await async_setup_integration(hass)
+
+    state = hass.states.get("sensor.brink_hrv_modbus_flow_switch_position")
+    assert state is not None
+    assert state.state == expected
+    assert state.attributes[ATTR_DEVICE_CLASS] == "enum"
+
+
 async def test_counters_report_device_values(
     hass: HomeAssistant, brink_unit: MockModbusUnit
 ) -> None:
