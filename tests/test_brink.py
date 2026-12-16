@@ -41,6 +41,7 @@ async def test_update_reads_contiguous_registers_in_one_request(
         ReadEvent("input", 4070, 3),
         ReadEvent("input", 4100, 1),
         ReadEvent("input", 4113, 5),
+        ReadEvent("input", 4118, 2),
         ReadEvent("input", 4200, 8),
     ]
 
@@ -154,6 +155,15 @@ async def test_filter_counters_combine_two_registers(brink_unit: MockModbusUnit)
     assert device.filter.operating_hours == (1 << 16) | 2
     assert device.filter.used_hours == 300
     assert device.filter.used_volume == (3 << 16) | 4
+
+
+async def test_total_flow_combines_two_registers(brink_unit: MockModbusUnit) -> None:
+    brink_unit.input[4118] = [5, 6]
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    assert device.totals.flow == (5 << 16) | 6
 
 
 @pytest.mark.parametrize(("status", "dirty"), [(0, False), (1, True), (2, False)])

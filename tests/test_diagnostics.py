@@ -28,6 +28,7 @@ async def test_diagnostics_return_registers_and_poll_outcome(
             "bypass",
             "frost",
             "filter",
+            "totals",
             "bypass_settings",
             "settings",
             "control",

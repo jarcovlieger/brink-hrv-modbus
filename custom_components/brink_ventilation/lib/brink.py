@@ -157,6 +157,20 @@ class Filter(BrinkComponent):
         return None if status is None else status == 1
 
 
+class Totals(BrinkComponent):
+    """The air flow summed since the unit was put into use (4118-4119).
+
+    Next to the filter counters, but a sub-system of its own: a unit that
+    refuses these registers then still reports the filter state.
+    """
+
+    register_space = "input"
+    register_ranges = ((4118, 4119),)
+
+    flow = uint32(4118)
+    """In the same units as ``Filter.used_volume``; high word first."""
+
+
 class CO2Sensors(BrinkComponent):
     """The four optional CO2 sensors (4200-4207)."""
 
@@ -221,7 +235,7 @@ class Brink(Device):
     refreshed and those that failed, keyed by the attribute names below.
     """
 
-    READINGS = ("ventilation", "fans", "bypass", "frost", "filter", "co2")
+    READINGS = ("ventilation", "fans", "bypass", "frost", "filter", "totals", "co2")
     SETTINGS = ("bypass_settings", "settings", "control")
     ALL = (*READINGS, *SETTINGS)
 
@@ -232,6 +246,7 @@ class Brink(Device):
         self.bypass = Bypass(unit)
         self.frost = Frost(unit)
         self.filter = Filter(unit)
+        self.totals = Totals(unit)
         self.co2 = CO2Sensors(unit)
         self.bypass_settings = BypassSettings(unit)
         self.settings = Settings(unit)

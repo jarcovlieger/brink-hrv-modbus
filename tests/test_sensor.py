@@ -189,6 +189,7 @@ async def test_counters_report_device_values(
     hass: HomeAssistant, brink_unit: MockModbusUnit
 ) -> None:
     brink_unit.input[4113] = [1, 2, 300, 0, 450]
+    brink_unit.input[4118] = [1, 0]
 
     await async_setup_integration(hass)
 
@@ -197,6 +198,10 @@ async def test_counters_report_device_values(
     )
     assert hass.states.get("sensor.brink_hrv_modbus_filter_used_in_hours").state == "300"
     assert hass.states.get("sensor.brink_hrv_modbus_filter_used_in_m3_h").state == "450"
+    total = hass.states.get("sensor.brink_hrv_modbus_total_flow")
+    assert total.state == str(1 << 16)
+    assert total.attributes[ATTR_UNIT_OF_MEASUREMENT] == "m³/h"
+    assert total.attributes[ATTR_STATE_CLASS] == SensorStateClass.TOTAL_INCREASING
 
 
 async def test_sensor_unavailable_only_while_its_sub_system_fails(
