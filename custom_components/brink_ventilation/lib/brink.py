@@ -84,6 +84,20 @@ class Ventilation(BrinkComponent):
     exhaust_humidity = integer(4047, signed=False, unit="%")
 
 
+class Fans(BrinkComponent):
+    """Air pressure at the supply and exhaust fans (4023-4024).
+
+    A sub-system of its own rather than part of ``Ventilation``: a unit that
+    refuses these registers then only loses these diagnostic values.
+    """
+
+    register_space = "input"
+    register_ranges = ((4023, 4024),)
+
+    supply_pressure = gauge(4023, 0.1, unit="Pa")
+    exhaust_pressure = gauge(4024, 0.1, unit="Pa")
+
+
 class Bypass(BrinkComponent):
     """Bypass valve state (4050)."""
 
@@ -195,13 +209,14 @@ class Brink(Device):
     refreshed and those that failed, keyed by the attribute names below.
     """
 
-    READINGS = ("ventilation", "bypass", "frost", "filter", "co2")
+    READINGS = ("ventilation", "fans", "bypass", "frost", "filter", "co2")
     SETTINGS = ("bypass_settings", "settings", "control")
     ALL = (*READINGS, *SETTINGS)
 
     def __init__(self, unit: ModbusUnit) -> None:
         super().__init__(unit)
         self.ventilation = Ventilation(unit)
+        self.fans = Fans(unit)
         self.bypass = Bypass(unit)
         self.frost = Frost(unit)
         self.filter = Filter(unit)
