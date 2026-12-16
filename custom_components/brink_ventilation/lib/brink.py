@@ -85,19 +85,23 @@ class Ventilation(BrinkComponent):
 
 
 class Fans(BrinkComponent):
-    """Pressure and speed of the supply and exhaust fans (4023-4024, 4034, 4044).
+    """Pressure, mass flow and speeds of the fans (4023-4024, 4033-4035, 4043-4045).
 
     A sub-system of its own rather than part of ``Ventilation``: a unit that
     refuses these registers then only loses these diagnostic values.
     """
 
     register_space = "input"
-    register_ranges = ((4023, 4024), (4034, 4034), (4044, 4044))
+    register_ranges = ((4023, 4024), (4033, 4035), (4043, 4045))
 
     supply_pressure = gauge(4023, 0.1, unit="Pa")
     exhaust_pressure = gauge(4024, 0.1, unit="Pa")
+    supply_mass_flow = integer(4033, signed=False, unit="kg/h")
     supply_fan_speed = integer(4034, signed=False, unit="rpm")
+    supply_anemometer_speed = integer(4035, signed=False, unit="rpm")
+    exhaust_mass_flow = integer(4043, signed=False, unit="kg/h")
     exhaust_fan_speed = integer(4044, signed=False, unit="rpm")
+    exhaust_anemometer_speed = integer(4045, signed=False, unit="rpm")
 
 
 class Bypass(BrinkComponent):

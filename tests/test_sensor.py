@@ -119,6 +119,44 @@ async def test_fan_speed_sensors_report_rpm(
         assert state.attributes[ATTR_STATE_CLASS] == SensorStateClass.MEASUREMENT
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_mass_flow_and_anemometer_sensors_report_device_values(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.input[4033] = [120, 1450, 800]
+    brink_unit.input[4043] = [110, 1380, 750]
+
+    await async_setup_integration(hass)
+
+    for entity_id, expected_state, unit in (
+        ("sensor.brink_hrv_modbus_supply_mass_flow", "120", "kg/h"),
+        ("sensor.brink_hrv_modbus_exhaust_mass_flow", "110", "kg/h"),
+        ("sensor.brink_hrv_modbus_supply_anemometer_speed", "800", "rpm"),
+        ("sensor.brink_hrv_modbus_exhaust_anemometer_speed", "750", "rpm"),
+    ):
+        state = hass.states.get(entity_id)
+        assert state is not None, f"{entity_id} was not set up"
+        assert state.state == expected_state
+        assert state.attributes[ATTR_UNIT_OF_MEASUREMENT] == unit
+
+
+async def test_mass_flow_and_anemometer_sensors_are_disabled_by_default(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    await async_setup_integration(hass)
+    entity_registry = er.async_get(hass)
+
+    for name in (
+        "supply_mass_flow",
+        "exhaust_mass_flow",
+        "supply_anemometer_speed",
+        "exhaust_anemometer_speed",
+    ):
+        entry = entity_registry.async_get(f"sensor.brink_hrv_modbus_{name}")
+        assert entry is not None, f"{name} is not registered"
+        assert entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+
 async def test_counters_report_device_values(
     hass: HomeAssistant, brink_unit: MockModbusUnit
 ) -> None:
