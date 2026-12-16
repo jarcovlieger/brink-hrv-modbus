@@ -22,7 +22,16 @@ async def test_diagnostics_return_registers_and_poll_outcome(
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
 
     assert diagnostics["updated"] == sorted(
-        ["ventilation", "bypass", "frost", "filter", "bypass_settings", "settings", "control"]
+        [
+            "ventilation",
+            "fans",
+            "bypass",
+            "frost",
+            "filter",
+            "bypass_settings",
+            "settings",
+            "control",
+        ]
     )
     assert set(diagnostics["failed"]) == {"co2"}
     assert set(diagnostics["read_errors"]) == {"co2"}

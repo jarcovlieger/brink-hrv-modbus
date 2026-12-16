@@ -81,6 +81,25 @@ async def test_active_function_sensor_falls_back_to_unknown(
     assert state.state == "Unknown"
 
 
+async def test_pressure_sensors_report_pascal(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.input[4023] = [1234, 987]
+
+    await async_setup_integration(hass)
+
+    for entity_id, expected_state in (
+        ("sensor.brink_hrv_modbus_supply_pressure", "123.4"),
+        ("sensor.brink_hrv_modbus_exhaust_pressure", "98.7"),
+    ):
+        state = hass.states.get(entity_id)
+        assert state is not None, f"{entity_id} was not set up"
+        assert state.state == expected_state
+        assert state.attributes[ATTR_UNIT_OF_MEASUREMENT] == "Pa"
+        assert state.attributes[ATTR_DEVICE_CLASS] == "pressure"
+        assert state.attributes[ATTR_STATE_CLASS] == SensorStateClass.MEASUREMENT
+
+
 async def test_counters_report_device_values(
     hass: HomeAssistant, brink_unit: MockModbusUnit
 ) -> None:
