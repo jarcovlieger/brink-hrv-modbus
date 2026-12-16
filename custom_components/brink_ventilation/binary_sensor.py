@@ -1,5 +1,8 @@
 from .binary_sensors.filter_status_binary_sensor import FilterStatusBinarySensor
 
+# Entities read from the coordinator; it polls the unit, so no limit is needed.
+PARALLEL_UPDATES = 0
+
 async def async_setup_entry(hass, entry, async_add_entities):
     coordinator = entry.runtime_data
     
