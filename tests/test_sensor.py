@@ -100,6 +100,25 @@ async def test_pressure_sensors_report_pascal(
         assert state.attributes[ATTR_STATE_CLASS] == SensorStateClass.MEASUREMENT
 
 
+async def test_fan_speed_sensors_report_rpm(
+    hass: HomeAssistant, brink_unit: MockModbusUnit
+) -> None:
+    brink_unit.input[4034] = 1450
+    brink_unit.input[4044] = 1380
+
+    await async_setup_integration(hass)
+
+    for entity_id, expected_state in (
+        ("sensor.brink_hrv_modbus_supply_fan_speed", "1450"),
+        ("sensor.brink_hrv_modbus_exhaust_fan_speed", "1380"),
+    ):
+        state = hass.states.get(entity_id)
+        assert state is not None, f"{entity_id} was not set up"
+        assert state.state == expected_state
+        assert state.attributes[ATTR_UNIT_OF_MEASUREMENT] == "rpm"
+        assert state.attributes[ATTR_STATE_CLASS] == SensorStateClass.MEASUREMENT
+
+
 async def test_counters_report_device_values(
     hass: HomeAssistant, brink_unit: MockModbusUnit
 ) -> None:
