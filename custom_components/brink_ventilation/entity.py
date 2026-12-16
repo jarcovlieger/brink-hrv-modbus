@@ -38,9 +38,18 @@ class BrinkEntity(CoordinatorEntity[BrinkHrvModbusCoordinator]):
 
     @property
     def device_info(self) -> DeviceInfo:
-        return DeviceInfo(
+        info = DeviceInfo(
             identifiers={(DOMAIN, self._unique_device_id)},
             name= DEFAULT_NAME,
             manufacturer="Brink",
             model="Heat Recovery Ventilation",
-    )
+        )
+        # Read once at setup; None when the unit refused the registers.
+        if (identity := self.device.identity) is not None:
+            if software_version := identity.software_version:
+                info["sw_version"] = software_version
+            if hardware_version := identity.hardware_version:
+                info["hw_version"] = hardware_version
+            if serial_number := identity.serial_number:
+                info["serial_number"] = serial_number
+        return info
