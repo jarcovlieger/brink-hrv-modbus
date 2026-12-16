@@ -29,6 +29,10 @@ from modbus_connection.model import (
 # nothing useful, so it is not part of any sub-system.
 FILTER_RESET_REGISTER = 8010
 
+# Writing 1 to this holding register resets the unit (an "appliance reset" in
+# the Brink documentation).
+APPLIANCE_RESET_REGISTER = 8011
+
 
 class BrinkComponent(Component):
     """A Brink sub-system.
@@ -303,3 +307,7 @@ class Brink(Device):
     async def async_reset_filter_warning(self) -> None:
         """Reset the filter warning."""
         await self.modbus_unit.write_register(FILTER_RESET_REGISTER, 1)
+
+    async def async_reset_appliance(self) -> None:
+        """Reset the unit."""
+        await self.modbus_unit.write_register(APPLIANCE_RESET_REGISTER, 1)

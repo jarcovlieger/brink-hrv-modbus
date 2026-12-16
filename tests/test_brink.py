@@ -300,6 +300,12 @@ async def test_reset_filter_warning_writes_register(brink_unit: MockModbusUnit) 
     assert brink_unit.holding[8010] == 1
 
 
+async def test_reset_appliance_writes_register(brink_unit: MockModbusUnit) -> None:
+    await Brink(brink_unit).async_reset_appliance()
+
+    assert brink_unit.holding[8011] == 1
+
+
 async def test_assume_shows_value_until_next_poll(brink_unit: MockModbusUnit) -> None:
     device = Brink(brink_unit)
     await device.async_update()
