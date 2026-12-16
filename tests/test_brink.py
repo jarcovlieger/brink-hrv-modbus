@@ -36,7 +36,7 @@ async def test_update_reads_contiguous_registers_in_one_request(
         ReadEvent("input", 4040, 3),
         ReadEvent("input", 4043, 3),
         ReadEvent("input", 4046, 2),
-        ReadEvent("input", 4050, 1),
+        ReadEvent("input", 4050, 2),
         ReadEvent("input", 4060, 2),
         ReadEvent("input", 4070, 3),
         ReadEvent("input", 4100, 1),
@@ -125,7 +125,7 @@ async def test_temperature_below_zero(brink_unit: MockModbusUnit) -> None:
 
 
 async def test_status_values(brink_unit: MockModbusUnit) -> None:
-    brink_unit.input[4050] = 4
+    brink_unit.input[4050] = [4, 120]
     brink_unit.input[4060] = [2, 40]
     brink_unit.input[4070] = [7, 30, 20]
     brink_unit.input[4200] = [4, 650, 3, 700, 2, 750, 0, 800]
@@ -134,6 +134,7 @@ async def test_status_values(brink_unit: MockModbusUnit) -> None:
     await device.async_update()
 
     assert device.bypass.status == 4
+    assert device.bypass.position == 120
     assert device.frost.preheater_status == 2
     assert device.frost.preheater_capacity == 40
     assert device.frost.frost_status == 7
