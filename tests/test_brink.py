@@ -39,6 +39,7 @@ async def test_update_reads_contiguous_registers_in_one_request(
         ReadEvent("input", 4050, 2),
         ReadEvent("input", 4060, 2),
         ReadEvent("input", 4070, 3),
+        ReadEvent("input", 4080, 1),
         ReadEvent("input", 4100, 1),
         ReadEvent("input", 4113, 5),
         ReadEvent("input", 4118, 2),
@@ -143,6 +144,15 @@ async def test_status_values(brink_unit: MockModbusUnit) -> None:
     co2 = device.co2
     assert [co2.sensor_1_status, co2.sensor_2_status, co2.sensor_3_status, co2.sensor_4_status] == [4, 3, 2, 0]
     assert [co2.sensor_1, co2.sensor_2, co2.sensor_3, co2.sensor_4] == [650, 700, 750, 800]
+
+
+async def test_switch_position(brink_unit: MockModbusUnit) -> None:
+    brink_unit.input[4080] = 255
+    device = Brink(brink_unit)
+
+    await device.async_update()
+
+    assert device.peripherals.switch_position == 255
 
 
 async def test_filter_counters_combine_two_registers(brink_unit: MockModbusUnit) -> None:

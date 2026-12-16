@@ -138,6 +138,17 @@ class Frost(BrinkComponent):
     """0 = no reduction, 100 = maximum."""
 
 
+class Peripherals(BrinkComponent):
+    """What is wired to the unit: the 4-position switch (4080)."""
+
+    register_space = "input"
+    register_ranges = ((4080, 4080),)
+
+    switch_position = integer(4080, signed=False)
+    """0 = holiday, 1 = low, 2 = normal, 3 = high, 255 = invalid (more than
+    one contact closed)."""
+
+
 class Filter(BrinkComponent):
     """Filter state and the running-time counters (4100, 4113-4117)."""
 
@@ -237,7 +248,16 @@ class Brink(Device):
     refreshed and those that failed, keyed by the attribute names below.
     """
 
-    READINGS = ("ventilation", "fans", "bypass", "frost", "filter", "totals", "co2")
+    READINGS = (
+        "ventilation",
+        "fans",
+        "bypass",
+        "frost",
+        "peripherals",
+        "filter",
+        "totals",
+        "co2",
+    )
     SETTINGS = ("bypass_settings", "settings", "control")
     ALL = (*READINGS, *SETTINGS)
 
@@ -247,6 +267,7 @@ class Brink(Device):
         self.fans = Fans(unit)
         self.bypass = Bypass(unit)
         self.frost = Frost(unit)
+        self.peripherals = Peripherals(unit)
         self.filter = Filter(unit)
         self.totals = Totals(unit)
         self.co2 = CO2Sensors(unit)
